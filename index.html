@@ -1654,18 +1654,19 @@
     document.getElementById('walletIncMe').textContent = `+${fmt(meW.inc)}`;
     document.getElementById('walletExpMe').textContent = `-${fmt(meW.exp)}`;
     document.getElementById('walletBalMe').textContent = `${meW.net >= 0 ? '+' : ''}${fmt(meW.net)}원`;
-    document.getElementById('walletMe').classList.toggle('active-owner', myDeviceIdentity === 'me');
+    document.getElementById('walletMe').classList.toggle('active-owner', whoFilter === 'me' || (whoFilter === 'all' && myDeviceIdentity === 'me'));
 
     const youW = calcWallet('you');
     document.getElementById('walletIncYou').textContent = `+${fmt(youW.inc)}`;
     document.getElementById('walletExpYou').textContent = `-${fmt(youW.exp)}`;
     document.getElementById('walletBalYou').textContent = `${youW.net >= 0 ? '+' : ''}${fmt(youW.net)}원`;
-    document.getElementById('walletYou').classList.toggle('active-owner', myDeviceIdentity === 'you');
+    document.getElementById('walletYou').classList.toggle('active-owner', whoFilter === 'you' || (whoFilter === 'all' && myDeviceIdentity === 'you'));
 
     const usW = calcWallet('us');
     document.getElementById('walletIncUs').textContent = `+${fmt(usW.inc)}`;
     document.getElementById('walletExpUs').textContent = `-${fmt(usW.exp)}`;
     document.getElementById('walletBalUs').textContent = `${usW.net >= 0 ? '+' : ''}${fmt(usW.net)}원`;
+    document.getElementById('walletUs').classList.toggle('active-owner', whoFilter === 'us');
   }
 
   // Calendar View
