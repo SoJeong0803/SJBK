@@ -1274,7 +1274,7 @@
 <div class="bottom-nav-wrap">
   <nav class="bottom-nav">
     <button class="nav-item active" data-view="calendar"><span class="nav-ic">📅</span><span>가계부</span></button>
-    <button class="nav-item" data-view="budget"><span class="nav-ic">🏺</span><span>예산</span></button>
+    <button class="nav-item" data-view="budget"><span class="nav-ic">💰</span><span>예산</span></button>
     <button class="nav-item" data-view="stats"><span class="nav-ic">📊</span><span>통계</span></button>
     <button class="nav-item" data-view="assets"><span class="nav-ic">💎</span><span>자산</span></button>
   </nav>
@@ -2231,17 +2231,27 @@
   }
 
   // Stats View (월간/연간 + 지난달 비교 6개월 추이 그래프)
+  function setupHiDPICanvas(c, logicalW, logicalH) {
+    const dpr = Math.min(window.devicePixelRatio || 2, 3);
+    c.width = logicalW * dpr;
+    c.height = logicalH * dpr;
+    const ctx = c.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return ctx;
+  }
+
   function drawBarChart(canvasId, labels, expVals, incVals) {
     const c = document.getElementById(canvasId);
     if (!c) return;
-    const ctx = c.getContext('2d');
-    const W = c.width, H = c.height;
+    const W = c.clientWidth || 320;
+    const H = 155;
+    const ctx = setupHiDPICanvas(c, W, H);
     ctx.clearRect(0, 0, W, H);
     const maxV = Math.max(10000, ...expVals, ...incVals);
     const padL = 8, padR = 8, padT = 16, padB = 24;
     const plotW = W - padL - padR, plotH = H - padT - padB;
     const groupW = plotW / labels.length;
-    const barW = Math.max(4, Math.min(12, groupW * 0.28));
+    const barW = Math.max(5, Math.min(13, groupW * 0.28));
 
     labels.forEach((lb, i) => {
       const cx = padL + groupW * i + groupW / 2;
@@ -2252,7 +2262,7 @@
       ctx.fillStyle = '#EF476F';
       ctx.fillRect(cx + 1, padT + plotH - eh, barW, eh);
       ctx.fillStyle = '#6B7280';
-      ctx.font = '600 10px sans-serif';
+      ctx.font = '600 10.5px -apple-system, BlinkMacSystemFont, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText(lb, cx, H - 6);
     });
@@ -2325,9 +2335,9 @@
     const sorted = Array.from(map.entries()).sort((a, b) => b[1] - a[1]);
 
     const canvas = document.getElementById('statsChartCanvas');
-    const ctx = canvas.getContext('2d');
-    ctx.clearRect(0, 0, 220, 220);
-    const cx = 110, cy = 110, r = 85, innerR = 52;
+    const ctx = setupHiDPICanvas(canvas, 180, 180);
+    ctx.clearRect(0, 0, 180, 180);
+    const cx = 90, cy = 90, r = 74, innerR = 44;
     let startA = -Math.PI / 2;
 
     if (totalExp === 0) {
