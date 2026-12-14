@@ -103,11 +103,57 @@
       align-items: center;
       gap: 8px;
     }
-    .brand-title {
-      font-size: 20px;
+    .brand-dropdown-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+    }
+    .brand-title-btn {
+      border: none;
+      background: transparent;
+      font-size: 19px;
       font-weight: 850;
       letter-spacing: -0.5px;
       color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      cursor: pointer;
+      padding: 4px 6px 4px 0;
+    }
+    .brand-menu {
+      position: absolute;
+      top: calc(100% + 6px);
+      left: 0;
+      min-width: 145px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      box-shadow: var(--shadow-lg);
+      padding: 6px;
+      z-index: 300;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .brand-menu-item {
+      border: none;
+      background: transparent;
+      padding: 9px 10px;
+      border-radius: 10px;
+      font-size: 13.5px;
+      font-weight: 650;
+      color: var(--text);
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .brand-menu-item.active {
+      background: var(--primary-soft);
+      color: var(--primary);
+      font-weight: 800;
     }
     .month-nav {
       display: inline-flex;
@@ -894,7 +940,18 @@
   <!-- Top Bar -->
   <div class="topbar">
     <div class="brand-wrap">
-      <span class="brand-title">SJBK</span>
+      <div class="brand-dropdown-wrap">
+        <button class="brand-title-btn" id="brandFilterBtn">
+          <span id="brandFilterLabel">SJBK</span>
+          <span style="font-size:11px;color:var(--text-sub);">▾</span>
+        </button>
+        <div class="brand-menu hidden" id="brandFilterMenu">
+          <button class="brand-menu-item active" data-who="all">✨ 전체 (SJBK)</button>
+          <button class="brand-menu-item" data-who="me"><span class="dot dot-me"></span><span class="label-me">소정히메</span></button>
+          <button class="brand-menu-item" data-who="you"><span class="dot dot-you"></span><span class="label-you">범구</span></button>
+          <button class="brand-menu-item" data-who="us"><span class="dot dot-us"></span><span class="label-us">오빠랑나</span></button>
+        </div>
+      </div>
       <div class="month-nav">
         <button class="month-btn" id="prevMonthBtn">‹</button>
         <span class="month-title" id="monthTitle">12월</span>
@@ -912,14 +969,6 @@
   <div class="search-bar hidden" id="searchBarWrap" style="margin-bottom:10px;display:flex;gap:6px;">
     <input type="text" id="searchInput" class="set-input" placeholder="메모, 카테고리, 결제수단 검색..." style="margin-bottom:0;">
     <button class="circle-btn" id="searchClearBtn" style="height:42px;width:42px;flex-shrink:0;">✕</button>
-  </div>
-
-  <!-- Person Filter Pills -->
-  <div class="who-pills" id="whoFilterBar">
-    <button class="who-pill active" data-who="all">전체</button>
-    <button class="who-pill" data-who="me"><span class="dot dot-me"></span><span class="label-me">소정히메</span></button>
-    <button class="who-pill" data-who="you"><span class="dot dot-you"></span><span class="label-you">범구</span></button>
-    <button class="who-pill" data-who="us"><span class="dot dot-us"></span><span class="label-us">오빠랑나</span></button>
   </div>
 
   <!-- Account Wallets Grid (통장 금액 독립 분리 표시) -->
@@ -1744,6 +1793,9 @@
     const pYou = document.querySelector('#payerSelect [data-val="you"] .label-you'); if (pYou) pYou.textContent = config.you;
     const pQ = document.getElementById('payerQuestionLabel'); if (pQ) pQ.textContent = `'${config.us}' 지출 — 누가 결제했나요?`;
     const wC = document.getElementById('whoCompareTitle'); if (wC) wC.textContent = `${config.me} · ${config.you} · ${config.us} 비교`;
+    const bLbl = document.getElementById('brandFilterLabel');
+    if (bLbl) bLbl.textContent = whoFilter === 'all' ? 'SJBK' : whoName(whoFilter);
+    document.querySelectorAll('#brandFilterMenu .brand-menu-item').forEach(x => x.classList.toggle('active', x.dataset.who === whoFilter));
 
     // Dropdowns
     const lWho = document.getElementById('loanWho');
@@ -2864,14 +2916,28 @@
   });
   document.getElementById('searchInput').addEventListener('input', e => { searchQuery = e.target.value.trim().toLowerCase(); render(); });
 
-  // Who Filter & Wallet Card Clicks
+  // Who Filter & Brand Dropdown & Wallet Card Clicks
   function setWhoFilter(whoVal) {
     whoFilter = whoVal;
     sessionStorage.setItem('whoFilter', whoFilter);
-    document.querySelectorAll('#whoFilterBar .who-pill').forEach(x => x.classList.toggle('active', x.dataset.who === whoFilter));
+    const lbl = document.getElementById('brandFilterLabel');
+    if (lbl) lbl.textContent = whoFilter === 'all' ? 'SJBK' : whoName(whoFilter);
+    document.querySelectorAll('#brandFilterMenu .brand-menu-item').forEach(x => x.classList.toggle('active', x.dataset.who === whoFilter));
     render();
   }
-  document.querySelectorAll('#whoFilterBar .who-pill').forEach(b => b.addEventListener('click', () => setWhoFilter(b.dataset.who)));
+  const brandBtn = document.getElementById('brandFilterBtn');
+  const brandMenu = document.getElementById('brandFilterMenu');
+  brandBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    brandMenu.classList.toggle('hidden');
+  });
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.brand-dropdown-wrap')) brandMenu.classList.add('hidden');
+  });
+  document.querySelectorAll('#brandFilterMenu .brand-menu-item').forEach(b => b.addEventListener('click', () => {
+    brandMenu.classList.add('hidden');
+    setWhoFilter(b.dataset.who);
+  }));
   document.getElementById('walletMe').addEventListener('click', () => setWhoFilter(whoFilter === 'me' ? 'all' : 'me'));
   document.getElementById('walletYou').addEventListener('click', () => setWhoFilter(whoFilter === 'you' ? 'all' : 'you'));
   document.getElementById('walletUs').addEventListener('click', () => setWhoFilter(whoFilter === 'us' ? 'all' : 'us'));
