@@ -216,10 +216,11 @@
       gap: 4px;
     }
     .wallet-bal {
-      font-size: 13.5px;
+      font-size: clamp(11.5px, 3.3vw, 13.5px);
       font-weight: 800;
       letter-spacing: -0.3px;
       margin-bottom: 4px;
+      word-break: break-all;
     }
     .wallet-sub {
       font-size: 10px;
@@ -252,7 +253,7 @@
       text-align: center;
     }
     .sum-label { font-size: 11.5px; color: var(--text-sub); margin-bottom: 3px; display: block; }
-    .sum-val { font-size: 15px; font-weight: 800; }
+    .sum-val { font-size: clamp(11.5px, 3.4vw, 15px); font-weight: 800; word-break: break-all; }
     .inc { color: var(--inc); }
     .exp { color: var(--exp); }
 
@@ -1654,13 +1655,13 @@
     document.getElementById('walletIncMe').textContent = `+${fmt(meW.inc)}`;
     document.getElementById('walletExpMe').textContent = `-${fmt(meW.exp)}`;
     document.getElementById('walletBalMe').textContent = `${meW.net >= 0 ? '+' : ''}${fmt(meW.net)}원`;
-    document.getElementById('walletMe').classList.toggle('active-owner', whoFilter === 'me' || (whoFilter === 'all' && myDeviceIdentity === 'me'));
+    document.getElementById('walletMe').classList.toggle('active-owner', whoFilter === 'me');
 
     const youW = calcWallet('you');
     document.getElementById('walletIncYou').textContent = `+${fmt(youW.inc)}`;
     document.getElementById('walletExpYou').textContent = `-${fmt(youW.exp)}`;
     document.getElementById('walletBalYou').textContent = `${youW.net >= 0 ? '+' : ''}${fmt(youW.net)}원`;
-    document.getElementById('walletYou').classList.toggle('active-owner', whoFilter === 'you' || (whoFilter === 'all' && myDeviceIdentity === 'you'));
+    document.getElementById('walletYou').classList.toggle('active-owner', whoFilter === 'you');
 
     const usW = calcWallet('us');
     document.getElementById('walletIncUs').textContent = `+${fmt(usW.inc)}`;
