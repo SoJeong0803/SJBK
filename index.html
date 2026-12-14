@@ -42,7 +42,7 @@
 
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
     html, body {
-      font-family: Pretendard, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", Pretendard, system-ui, sans-serif;
       background: var(--bg);
       color: var(--text);
       min-height: 100vh;
@@ -557,8 +557,7 @@
       max-width: 640px;
       width: 100%;
       background: rgba(255, 255, 255, 0.94);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
+      
       border-radius: 999px;
       padding: 5px 8px;
       display: flex;
@@ -601,8 +600,7 @@
       position: fixed;
       inset: 0;
       background: rgba(0, 0, 0, 0.45);
-      backdrop-filter: blur(4px);
-      -webkit-backdrop-filter: blur(4px);
+      
       z-index: 200;
       display: flex;
       align-items: flex-end;
@@ -1472,6 +1470,7 @@
   // Sync logic
   let syncTimer = null;
   let lastLocalSaveAt = 0;
+  let lastRemoteSnapshot = '';
 
   async function pushToRemoteNow() {
     clearTimeout(syncTimer);
@@ -1498,9 +1497,10 @@
         body: JSON.stringify({ config, transactions: mergedList, loans, installments, savings })
       });
 
+      const hadNew = mergedList.length !== transactions.length;
       mergedList.forEach(tx => localStorage.setItem(TX_PREFIX + tx.id, JSON.stringify(tx)));
       transactions = loadTransactions();
-      render();
+      if (hadNew) render();
     } catch (e) {}
   }
 
@@ -1516,7 +1516,10 @@
       const res = await fetch(REMOTE_BIN_URL, { cache: 'no-store' });
       if (!res.ok) return;
       if (!force && (syncTimer || Date.now() - lastLocalSaveAt < 3000)) return;
-      const data = await res.json();
+      const rawText = await res.text();
+      if (!force && rawText === lastRemoteSnapshot) return;
+      lastRemoteSnapshot = rawText;
+      const data = JSON.parse(rawText);
 
       let changed = false;
       if (data && Array.isArray(data.transactions)) {
@@ -2497,11 +2500,9 @@
     saveTx(newTx);
     selectedDate = dateVal;
     const [y, m] = dateVal.split('-').map(Number); viewYear = y; viewMonth = m - 1;
-    btn.textContent = '저장 중...';
-    await pushToRemoteNow();
-    btn.textContent = '저장하기';
     document.getElementById('txModal').classList.remove('open');
     render();
+    pushToRemoteNow();
   });
 
   document.getElementById('deleteTxBtn').addEventListener('click', () => {
@@ -2580,14 +2581,13 @@
     config.budget = Number(document.getElementById('setBudget').value.replace(/[^0-9]/g, '')) || 0;
     lastLocalSaveAt = Date.now();
     saveConfig(config);
-    btn.textContent = '저장 중...';
-    await pushToRemoteNow();
     btn.textContent = '저장 완료! ✅';
+    pushToRemoteNow();
     setTimeout(() => {
       btn.textContent = '설정 저장하기';
       currentView = 'calendar';
       render();
-    }, 500);
+    }, 250);
   });
 
   // Category Edit
