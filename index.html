@@ -1257,11 +1257,17 @@
         </label>
       </div>
       <div id="txInstallmentBox" class="hidden" style="padding:10px;background:var(--surface-2);border-radius:12px;border:1px dashed var(--border-dark);">
-        <span style="font-size:11.5px;font-weight:700;color:var(--text-sub);display:block;margin-bottom:4px;">할부 개월 수 (주택 360개월 등 원하는 숫자 입력):</span>
-        <div style="display:flex;gap:6px;align-items:center;">
-          <input type="number" id="txInstallmentMonths" min="2" max="600" value="12" class="form-input num" style="height:36px;width:120px;text-align:right;">
-          <span style="font-size:13px;font-weight:700;">개월</span>
+        <div class="form-row-2" style="margin-bottom:4px;">
+          <div>
+            <span style="font-size:11px;font-weight:700;color:var(--text-sub);display:block;margin-bottom:3px;">할부 개월 수</span>
+            <input type="number" id="txInstallmentMonths" min="2" max="600" value="6" class="form-input num" style="height:34px;text-align:right;" placeholder="6">
+          </div>
+          <div>
+            <span style="font-size:11px;font-weight:700;color:var(--text-sub);display:block;margin-bottom:3px;">첫 달 납부액 (선택)</span>
+            <input type="text" inputmode="numeric" id="txInstallmentFirstPay" class="form-input num" style="height:34px;text-align:right;" placeholder="예: 170000">
+          </div>
         </div>
+        <div id="txInstPreview" style="font-size:11.5px;font-weight:700;color:var(--primary);text-align:right;"></div>
       </div>
     </div>
 
@@ -1388,22 +1394,26 @@
     <div class="form-row form-row-2">
       <div>
         <label class="form-label">총 금액 (원)</label>
-        <input type="text" inputmode="numeric" class="form-input num" id="instTotalAmount" placeholder="예: 1800000">
+        <input type="text" inputmode="numeric" class="form-input num" id="instTotalAmount" placeholder="예: 1000000">
       </div>
       <div>
-        <label class="form-label">월 납부액 (원)</label>
-        <input type="text" inputmode="numeric" class="form-input num" id="instMonthlyPay" placeholder="예: 150000">
+        <label class="form-label">첫 달 납부액 (원)</label>
+        <input type="text" inputmode="numeric" class="form-input num" id="instFirstPay" placeholder="예: 170000">
       </div>
     </div>
     <div class="form-row form-row-2">
       <div>
-        <label class="form-label">현재까지 납부한 회차</label>
-        <input type="number" min="0" class="form-input num" id="instPaidMonths" placeholder="예: 3">
+        <label class="form-label">2회차~ 월 납부액 (자동계산)</label>
+        <input type="text" inputmode="numeric" class="form-input num" id="instMonthlyPay" placeholder="예: 166000">
       </div>
       <div>
-        <label class="form-label">시작월 / 첫 결제월</label>
-        <input type="month" class="form-input" id="instStartMonth">
+        <label class="form-label">현재까지 납부한 회차</label>
+        <input type="number" min="0" class="form-input num" id="instPaidMonths" placeholder="예: 1">
       </div>
+    </div>
+    <div class="form-row">
+      <label class="form-label">시작월 / 첫 결제월</label>
+      <input type="month" class="form-input" id="instStartMonth">
     </div>
     <div style="display:flex;gap:8px;margin-top:14px;">
       <button class="btn-danger hidden" id="deleteInstBtn">삭제</button>
@@ -2235,17 +2245,22 @@
     }
   });
 
-  // ==================== INSTALLMENTS VIEW (할부 탭 - 숫자 제한 없음) ====================
+  // ==================== INSTALLMENTS VIEW (할부 탭 - 숫자 제한 없음 & 첫달 금액 지원) ====================
   let editingInstId = null;
+  function calcInstRemaining(inst) {
+    const tot = Number(inst.totalAmount) || 0;
+    const m = Math.max(2, Number(inst.totalMonths) || 1);
+    const paid = Number(inst.paidMonths) || 0;
+    if (paid <= 0) return tot;
+    const firstPay = Number(inst.firstPay) || Number(inst.monthlyPay) || Math.round(tot / m);
+    const monthlyPay = Number(inst.monthlyPay) || Math.round((tot - firstPay) / (m - 1));
+    if (paid >= m) return 0;
+    return Math.max(0, tot - firstPay - monthlyPay * (paid - 1));
+  }
+
   function renderInstallmentsView() {
     const listEl = document.getElementById('installmentList');
-    const totalBal = installments.reduce((s, i) => {
-      const tot = Number(i.totalAmount) || 0;
-      const m = Number(i.totalMonths) || 1;
-      const paid = Number(i.paidMonths) || 0;
-      const rem = Math.max(0, tot - (tot / m) * paid);
-      return s + rem;
-    }, 0);
+    const totalBal = installments.reduce((s, i) => s + calcInstRemaining(i), 0);
     const totalMonthly = installments.reduce((s, i) => s + (Number(i.monthlyPay) || 0), 0);
 
     document.getElementById('totalInstBal').textContent = `${fmt(totalBal)}원`;
@@ -2261,11 +2276,12 @@
       const card = document.createElement('div');
       card.className = 'mgmt-card';
       const tot = Number(inst.totalAmount) || 0;
-      const m = Number(inst.totalMonths) || 1;
+      const m = Math.max(2, Number(inst.totalMonths) || 1);
       const paid = Number(inst.paidMonths) || 0;
       const remMonths = Math.max(0, m - paid);
-      const remBal = Math.max(0, tot - (tot / m) * paid);
+      const remBal = calcInstRemaining(inst);
       const pct = Math.min(100, Math.round((paid / m) * 100));
+      const firstInfo = inst.firstPay && inst.firstPay !== inst.monthlyPay ? `<div>첫 달 납부: <span class="val num">${fmt(inst.firstPay)}원</span></div>` : '';
 
       card.innerHTML = `
         <div class="mgmt-head">
@@ -2274,11 +2290,11 @@
         </div>
         <div class="mgmt-meta-grid">
           <div>결제자: <span class="val">${whoName(inst.who)}</span></div>
-          <div>월 납부액: <span class="val num">${fmt(inst.monthlyPay)}원</span></div>
+          <div>월 납부액(2회~): <span class="val num">${fmt(inst.monthlyPay)}원</span></div>
+          ${firstInfo}
           <div>총 금액: <span class="val num">${fmt(tot)}원</span></div>
           <div>남은 금액: <span class="val num">${fmt(remBal)}원</span></div>
           <div>시작월: <span class="val">${inst.startMonth || '-'}</span></div>
-          <div>진행률: <span class="val num">${pct}%</span></div>
         </div>
         <div class="prog-wrap"><div class="prog-bar" style="width:${pct}%;background:#F59E0B;"></div></div>`;
       card.addEventListener('click', () => openInstModal(inst));
@@ -2286,12 +2302,30 @@
     });
   }
 
+  function autoCalcInstModal() {
+    const tot = Number(document.getElementById('instTotalAmount').value.replace(/[^0-9]/g, '')) || 0;
+    const m = Math.max(2, Number(document.getElementById('instTotalMonths').value) || 6);
+    const firstRaw = document.getElementById('instFirstPay').value.replace(/[^0-9]/g, '');
+    if (tot > 0 && firstRaw) {
+      const first = Number(firstRaw);
+      const rem = Math.max(0, tot - first);
+      document.getElementById('instMonthlyPay').value = fmt(Math.round(rem / (m - 1)));
+    } else if (tot > 0 && !firstRaw) {
+      const per = Math.floor(tot / m);
+      document.getElementById('instMonthlyPay').value = fmt(per);
+    }
+  }
+  ['instTotalAmount', 'instTotalMonths', 'instFirstPay'].forEach(id => {
+    document.getElementById(id).addEventListener('input', autoCalcInstModal);
+  });
+
   function openInstModal(inst = null) {
     editingInstId = inst ? inst.id : null;
     document.getElementById('instName').value = inst ? inst.name : '';
     document.getElementById('instWho').value = inst ? inst.who : myDeviceIdentity;
-    document.getElementById('instTotalMonths').value = inst ? inst.totalMonths : '12';
+    document.getElementById('instTotalMonths').value = inst ? inst.totalMonths : '6';
     document.getElementById('instTotalAmount').value = inst ? fmt(inst.totalAmount) : '';
+    document.getElementById('instFirstPay').value = inst && inst.firstPay ? fmt(inst.firstPay) : '';
     document.getElementById('instMonthlyPay').value = inst ? fmt(inst.monthlyPay) : '';
     document.getElementById('instPaidMonths').value = inst ? inst.paidMonths : '1';
     document.getElementById('instStartMonth').value = inst ? inst.startMonth : `${viewYear}-${pad(viewMonth+1)}`;
@@ -2305,8 +2339,10 @@
     const name = document.getElementById('instName').value.trim();
     if (!name) return;
     const tot = Number(document.getElementById('instTotalAmount').value.replace(/[^0-9]/g, '')) || 0;
-    const m = Number(document.getElementById('instTotalMonths').value) || 12;
-    const monthlyPay = Number(document.getElementById('instMonthlyPay').value.replace(/[^0-9]/g, '')) || Math.round(tot / m);
+    const m = Math.max(2, Number(document.getElementById('instTotalMonths').value) || 6);
+    const firstPayVal = Number(document.getElementById('instFirstPay').value.replace(/[^0-9]/g, '')) || 0;
+    const monthlyPay = Number(document.getElementById('instMonthlyPay').value.replace(/[^0-9]/g, '')) || (firstPayVal > 0 ? Math.round(Math.max(0, tot - firstPayVal) / (m - 1)) : Math.round(tot / m));
+    const firstPay = firstPayVal > 0 ? firstPayVal : Math.max(0, tot - monthlyPay * (m - 1));
 
     const instObj = {
       id: editingInstId || 'inst_' + Date.now(),
@@ -2314,6 +2350,7 @@
       who: document.getElementById('instWho').value,
       totalMonths: m,
       totalAmount: tot,
+      firstPay,
       monthlyPay,
       paidMonths: Number(document.getElementById('instPaidMonths').value) || 0,
       startMonth: document.getElementById('instStartMonth').value
@@ -2529,11 +2566,31 @@
     } catch (e) { return 0; }
   }
 
+  function updateTxInstPreview() {
+    const amt = evalCalc(calcExpr);
+    const m = Math.max(2, Number(document.getElementById('txInstallmentMonths').value) || 6);
+    const fRaw = document.getElementById('txInstallmentFirstPay').value.replace(/[^0-9]/g, '');
+    const pv = document.getElementById('txInstPreview');
+    if (amt <= 0) { pv.textContent = ''; return; }
+    if (fRaw) {
+      const f = Number(fRaw);
+      const restEach = Math.round(Math.max(0, amt - f) / (m - 1));
+      pv.textContent = `첫 달 ${fmt(f)}원 · 이후 ${m - 1}개월 각 ${fmt(restEach)}원`;
+    } else {
+      const base = Math.floor(amt / m);
+      const first = amt - base * (m - 1);
+      pv.textContent = first === base ? `매월 ${fmt(base)}원` : `첫 달 ${fmt(first)}원 · 이후 ${m - 1}개월 각 ${fmt(base)}원`;
+    }
+  }
+  document.getElementById('txInstallmentMonths').addEventListener('input', updateTxInstPreview);
+  document.getElementById('txInstallmentFirstPay').addEventListener('input', updateTxInstPreview);
+
   function updateCalcDisplay() {
     const val = evalCalc(calcExpr);
     const hasOp = /[+\-*/]/.test(calcExpr.slice(1));
     document.getElementById('calcExpr').textContent = hasOp ? calcExpr : '';
     document.getElementById('calcDisplay').textContent = `${fmt(val)}원`;
+    if (document.getElementById('txIsInstallment').checked) updateTxInstPreview();
   }
 
   function renderModalCats() {
@@ -2566,7 +2623,8 @@
     document.getElementById('txRecurring').checked = tx ? !!tx.recurring : false;
     document.getElementById('txIsInstallment').checked = tx ? !!tx.installment : false;
     document.getElementById('txInstallmentBox').classList.toggle('hidden', !tx || !tx.installment);
-    document.getElementById('txInstallmentMonths').value = tx && tx.installment ? tx.installment.totalMonths : '12';
+    document.getElementById('txInstallmentMonths').value = tx && tx.installment ? tx.installment.totalMonths : '6';
+    document.getElementById('txInstallmentFirstPay').value = tx && tx.installment && tx.installment.firstPay ? tx.installment.firstPay : '';
 
     document.getElementById('deleteTxBtn').classList.toggle('hidden', !tx);
     document.querySelectorAll('#txTypeSelect .sub-seg-btn').forEach(b => b.classList.toggle('active', b.dataset.type === formType));
@@ -2622,6 +2680,7 @@
   // Modal event bindings
   document.getElementById('txIsInstallment').addEventListener('change', (e) => {
     document.getElementById('txInstallmentBox').classList.toggle('hidden', !e.target.checked);
+    if (e.target.checked) updateTxInstPreview();
   });
 
   document.querySelectorAll('#txTypeSelect .sub-seg-btn').forEach(b => b.addEventListener('click', () => {
@@ -2703,7 +2762,10 @@
     if (amount <= 0) return;
     const dateVal = document.getElementById('txDate').value || selectedDate;
     const isInst = document.getElementById('txIsInstallment').checked;
-    const instMonths = Number(document.getElementById('txInstallmentMonths').value) || 12;
+    const instMonths = Math.max(2, Number(document.getElementById('txInstallmentMonths').value) || 6);
+    const instFirstRaw = Number(document.getElementById('txInstallmentFirstPay').value.replace(/[^0-9]/g, '')) || 0;
+    const instBase = instFirstRaw > 0 ? Math.round(Math.max(0, amount - instFirstRaw) / (instMonths - 1)) : Math.floor(amount / instMonths);
+    const instFirst = instFirstRaw > 0 ? instFirstRaw : amount - instBase * (instMonths - 1);
 
     const newTx = {
       id: editingId || `${Date.now()}_${Math.random().toString(36).slice(2,6)}`,
@@ -2713,7 +2775,7 @@
       title: document.getElementById('txTitle').value.trim(),
       memo: document.getElementById('txMemo').value.trim(),
       recurring: document.getElementById('txRecurring').checked,
-      installment: isInst ? { totalMonths: instMonths, totalAmount: amount } : null,
+      installment: isInst ? { totalMonths: instMonths, totalAmount: amount, firstPay: instFirst, monthlyPay: instBase } : null,
       createdAt: editingId ? (transactions.find(t => t.id === editingId)?.createdAt || Date.now()) : Date.now()
     };
 
@@ -2726,7 +2788,8 @@
         who: formWho,
         totalMonths: instMonths,
         totalAmount: amount,
-        monthlyPay: Math.round(amount / instMonths),
+        firstPay: instFirst,
+        monthlyPay: instBase,
         paidMonths: 1,
         startMonth: dateVal.slice(0, 7)
       });
