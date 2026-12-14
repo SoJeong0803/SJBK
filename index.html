@@ -1989,6 +1989,7 @@
       budget: Number(setBudgetEl.value.replace(/[^0-9]/g, '')) || 0
     };
     saveConfig(config);
+    triggerRemoteSync();
     document.getElementById('settingsModal').classList.remove('open');
     render();
   });
