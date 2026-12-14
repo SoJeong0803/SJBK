@@ -990,10 +990,10 @@
       </div>
     </div>
     <div class="wallet-card" id="walletUs">
-      <div class="wallet-name"><span class="dot dot-us"></span><span class="label-us">오빠랑나</span></div>
+      <div class="wallet-name"><span class="dot dot-us"></span><span>합</span></div>
       <div class="wallet-bal num" id="walletBalUs">0원</div>
       <div class="wallet-sub">
-        <div>입금 <span class="inc" id="walletIncUs">+0</span></div>
+        <div>수입 <span class="inc" id="walletIncUs">+0</span></div>
         <div>지출 <span class="exp" id="walletExpUs">-0</span></div>
       </div>
     </div>
@@ -1878,10 +1878,13 @@
     document.getElementById('walletYou').classList.toggle('active-owner', whoFilter === 'you');
 
     const usW = calcWallet('us');
-    document.getElementById('walletIncUs').textContent = `+${fmt(usW.inc)}`;
-    document.getElementById('walletExpUs').textContent = `-${fmt(usW.exp)}`;
-    document.getElementById('walletBalUs').textContent = `${usW.net >= 0 ? '+' : ''}${fmt(usW.net)}원`;
-    document.getElementById('walletUs').classList.toggle('active-owner', whoFilter === 'us');
+    const totalWInc = meW.inc + youW.inc + usW.inc;
+    const totalWExp = meW.exp + youW.exp + usW.exp;
+    const totalWNet = totalWInc - totalWExp;
+    document.getElementById('walletIncUs').textContent = `+${fmt(totalWInc)}`;
+    document.getElementById('walletExpUs').textContent = `-${fmt(totalWExp)}`;
+    document.getElementById('walletBalUs').textContent = `${totalWNet >= 0 ? '+' : ''}${fmt(totalWNet)}원`;
+    document.getElementById('walletUs').classList.toggle('active-owner', whoFilter === 'all');
   }
 
   // Calendar View
@@ -2961,7 +2964,7 @@
   }));
   document.getElementById('walletMe').addEventListener('click', () => setWhoFilter(whoFilter === 'me' ? 'all' : 'me'));
   document.getElementById('walletYou').addEventListener('click', () => setWhoFilter(whoFilter === 'you' ? 'all' : 'you'));
-  document.getElementById('walletUs').addEventListener('click', () => setWhoFilter(whoFilter === 'us' ? 'all' : 'us'));
+  document.getElementById('walletUs').addEventListener('click', () => setWhoFilter('all'));
 
   // Settings Save
   document.querySelectorAll('#myIdentitySelect .who-pill').forEach(b => b.addEventListener('click', () => {
