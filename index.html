@@ -197,8 +197,10 @@
       padding: 10px 8px;
       box-shadow: var(--shadow-sm);
       text-align: center;
-      transition: border-color 0.15s;
+      transition: border-color 0.15s, transform 0.1s;
+      cursor: pointer;
     }
+    .wallet-card:active { transform: scale(0.97); }
     .wallet-card.active-owner {
       border-color: var(--primary);
       background: linear-gradient(180deg, #FFFFFF 0%, var(--primary-soft) 100%);
@@ -1715,13 +1717,17 @@
         else if (dayInc > 0) sumHtml += `<div class="cal-day-sum inc num">+${Math.round(dayInc/1000)}k</div>`;
 
         el.innerHTML = `<span class="cal-num num">${d}</span><div class="cal-tx-dots">${dots}</div>${sumHtml}`;
-        el.addEventListener('click', () => {
-          selectedDate = ds;
-          showWholeMonth = false;
-          render();
-        });
+        el.style.cursor = 'pointer';
+        el.dataset.ds = ds;
         grid.appendChild(el);
       }
+      grid.onclick = (e) => {
+        const dayEl = e.target.closest('.cal-day');
+        if (!dayEl || !dayEl.dataset.ds) return;
+        selectedDate = dayEl.dataset.ds;
+        showWholeMonth = false;
+        render();
+      };
     } else if (calPeriod === 'week') {
       const wBox = document.getElementById('calWeekBox');
       const base = new Date(selectedDate + 'T00:00:00');
@@ -2584,13 +2590,17 @@
   });
   document.getElementById('searchInput').addEventListener('input', e => { searchQuery = e.target.value.trim().toLowerCase(); render(); });
 
-  // Who Filter
-  document.querySelectorAll('#whoFilterBar .who-pill').forEach(b => b.addEventListener('click', () => {
-    whoFilter = b.dataset.who;
+  // Who Filter & Wallet Card Clicks
+  function setWhoFilter(whoVal) {
+    whoFilter = whoVal;
     sessionStorage.setItem('whoFilter', whoFilter);
-    document.querySelectorAll('#whoFilterBar .who-pill').forEach(x => x.classList.toggle('active', x === b));
+    document.querySelectorAll('#whoFilterBar .who-pill').forEach(x => x.classList.toggle('active', x.dataset.who === whoFilter));
     render();
-  }));
+  }
+  document.querySelectorAll('#whoFilterBar .who-pill').forEach(b => b.addEventListener('click', () => setWhoFilter(b.dataset.who)));
+  document.getElementById('walletMe').addEventListener('click', () => setWhoFilter(whoFilter === 'me' ? 'all' : 'me'));
+  document.getElementById('walletYou').addEventListener('click', () => setWhoFilter(whoFilter === 'you' ? 'all' : 'you'));
+  document.getElementById('walletUs').addEventListener('click', () => setWhoFilter(whoFilter === 'us' ? 'all' : 'us'));
 
   // Settings Save
   document.querySelectorAll('#myIdentitySelect .who-pill').forEach(b => b.addEventListener('click', () => {
