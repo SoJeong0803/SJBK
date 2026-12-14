@@ -44,7 +44,8 @@
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
     html, body {
       font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", Pretendard, system-ui, sans-serif;
-      background: var(--bg);
+      background-color: #F4F6F8 !important;
+      background: #F4F6F8 !important;
       color: var(--text);
       min-height: 100vh;
       -webkit-font-smoothing: antialiased;
@@ -695,6 +696,9 @@
     }
     .modal-backdrop.open .sheet { transform: translateY(0); }
 
+    #txModal.open {
+      background: #FFFFFF;
+    }
     #txModal .sheet {
       height: 100dvh;
       max-height: 100dvh;
@@ -3047,6 +3051,7 @@
 
     renderModalCats();
     updateCalcDisplay();
+    setThemeColor('#FFFFFF');
     document.getElementById('txModal').classList.add('open');
   }
 
@@ -3114,9 +3119,18 @@
     document.querySelectorAll('#methodChips .chip-btn').forEach(x => x.classList.toggle('active', x === b));
   }));
 
-  document.getElementById('addFab').addEventListener('click', () => openTxModal(null));
-  document.getElementById('closeTxModal').addEventListener('click', () => document.getElementById('txModal').classList.remove('open'));
-  document.getElementById('txModal').addEventListener('click', e => { if (e.target === e.currentTarget) document.getElementById('txModal').classList.remove('open'); });
+  function setThemeColor(hex) {
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', hex);
+  }
+  function closeTxModal() {
+    document.getElementById('txModal').classList.remove('open');
+    setThemeColor('#F4F6F8');
+  }
+
+  document.getElementById('addFab').addEventListener('click', () => { openTxModal(null); });
+  document.getElementById('closeTxModal').addEventListener('click', closeTxModal);
+  document.getElementById('txModal').addEventListener('click', e => { if (e.target === e.currentTarget) closeTxModal(); });
 
   // Swipe-down to close sheet gesture
   (function initSheetSwipeDown() {
@@ -3152,7 +3166,7 @@
       if (diffY > 110) {
         sheet.style.transform = 'translateY(100%)';
         setTimeout(() => {
-          modal.classList.remove('open');
+          closeTxModal();
           sheet.style.transform = '';
         }, 180);
       } else {
@@ -3222,7 +3236,7 @@
     saveTx(newTx);
     selectedDate = dateVal;
     const [y, m] = dateVal.split('-').map(Number); viewYear = y; viewMonth = m - 1;
-    document.getElementById('txModal').classList.remove('open');
+    closeTxModal();
     render();
     pushToRemoteNow();
   });
@@ -3231,7 +3245,7 @@
     if (editingId) {
       const delId = editingId;
       removeTx(delId);
-      document.getElementById('txModal').classList.remove('open');
+      closeTxModal();
       render();
       await pushToRemoteNow();
     }
