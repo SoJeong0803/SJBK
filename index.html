@@ -560,26 +560,23 @@
       pointer-events: auto;
       max-width: 640px;
       width: 100%;
-      background: rgba(255, 255, 255, 0.94);
-      
+      background: rgba(255, 255, 255, 0.96);
       border-radius: 999px;
-      padding: 5px 8px;
+      padding: 4px 5px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 2px;
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.12), 0 2px 6px rgba(0, 0, 0, 0.04);
-      border: 1px solid rgba(255, 255, 255, 0.8);
-      overflow-x: auto;
-      scrollbar-width: none;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.14), 0 2px 6px rgba(0, 0, 0, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.9);
+      overflow: hidden;
     }
-    .bottom-nav::-webkit-scrollbar { display: none; }
     .nav-item {
       flex: 1;
-      min-width: 48px;
+      min-width: 0;
       border: none;
       background: transparent;
-      padding: 5px 2px;
+      padding: 5px 1px;
       border-radius: 999px;
       display: flex;
       flex-direction: column;
@@ -587,17 +584,26 @@
       gap: 2px;
       cursor: pointer;
       color: var(--text-muted);
-      font-size: 10px;
+      font-size: 9.5px;
       font-weight: 600;
-      transition: all 0.15s;
+      transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
       white-space: nowrap;
     }
-    .nav-item.active {
-      color: var(--primary);
-      font-weight: 800;
-      background: var(--primary-soft);
+    .nav-item:active {
+      transform: scale(0.92);
     }
-    .nav-ic { font-size: 17px; line-height: 1; }
+    .nav-item.active {
+      color: #fff;
+      font-weight: 800;
+      background: var(--primary);
+      box-shadow: 0 3px 10px rgba(31, 158, 137, 0.35);
+      transform: scale(1.04) translateY(-1px);
+    }
+    .nav-item.active .nav-ic {
+      transform: scale(1.1);
+      transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .nav-ic { font-size: 16px; line-height: 1; transition: transform 0.2s ease; }
 
     /* Modals & Backdrops */
     .modal-backdrop {
