@@ -754,23 +754,30 @@
   function saveConfig(cfg) { localStorage.setItem(CONFIG_KEY, JSON.stringify(cfg)); }
 
   let syncTimer = null;
-  function triggerRemoteSync() {
+  let lastLocalSaveAt = 0;
+  async function pushToRemoteNow() {
     clearTimeout(syncTimer);
-    syncTimer = setTimeout(async () => {
-      try {
-        await fetch(REMOTE_BIN_URL, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json', 'X-Bin-Key': REMOTE_BIN_KEY },
-          body: JSON.stringify({ config, transactions })
-        });
-      } catch (e) {}
-    }, 800);
+    syncTimer = null;
+    try {
+      await fetch(REMOTE_BIN_URL, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'X-Bin-Key': REMOTE_BIN_KEY },
+        body: JSON.stringify({ config, transactions })
+      });
+    } catch (e) {}
+  }
+  function triggerRemoteSync() {
+    lastLocalSaveAt = Date.now();
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(pushToRemoteNow, 500);
   }
 
   async function pullFromRemote() {
+    if (syncTimer || Date.now() - lastLocalSaveAt < 4000) return;
     try {
-      const res = await fetch(REMOTE_BIN_URL);
+      const res = await fetch(REMOTE_BIN_URL, { cache: 'no-store' });
       if (!res.ok) return;
+      if (syncTimer || Date.now() - lastLocalSaveAt < 4000) return;
       const data = await res.json();
       if (data && Array.isArray(data.transactions) && data.transactions.length > 0) {
         for (let i = localStorage.length - 1; i >= 0; i--) {
@@ -784,7 +791,9 @@
         config = Object.assign(loadConfig(), data.config);
         saveConfig(config);
       }
-      render();
+      const editingSettings = currentView === 'settings' && document.activeElement && document.activeElement.closest('#viewSettings');
+      if (!editingSettings) render();
+      else applyLabels();
     } catch (e) {}
   }
 
@@ -1316,14 +1325,22 @@
     document.querySelectorAll('#myIdentitySelect .who-sel-btn').forEach(x => x.classList.toggle('active', x === b));
   }));
 
-  document.getElementById('saveSettingsBtn').addEventListener('click', () => {
+  document.getElementById('saveSettingsBtn').addEventListener('click', async () => {
+    const btn = document.getElementById('saveSettingsBtn');
     config.me = document.getElementById('setMeName').value.trim() || '나';
     config.you = document.getElementById('setYouName').value.trim() || '너';
     config.us = document.getElementById('setUsName').value.trim() || '우리';
     config.budget = Number(document.getElementById('setBudget').value.replace(/[^0-9]/g, '')) || 0;
-    saveConfig(config); triggerRemoteSync();
-    currentView = 'calendar';
-    render();
+    lastLocalSaveAt = Date.now();
+    saveConfig(config);
+    btn.textContent = '저장 중...';
+    await pushToRemoteNow();
+    btn.textContent = '저장 완료! ✅';
+    setTimeout(() => {
+      btn.textContent = '설정 저장하기';
+      currentView = 'calendar';
+      render();
+    }, 500);
   });
 
   document.querySelectorAll('#catEditTypeSeg .sub-seg-btn').forEach(b => b.addEventListener('click', () => {
