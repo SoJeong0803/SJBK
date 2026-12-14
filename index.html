@@ -1533,7 +1533,7 @@
       deletedIds.forEach(id => localStorage.removeItem(TX_PREFIX + id));
       mergedList.forEach(tx => localStorage.setItem(TX_PREFIX + tx.id, JSON.stringify(tx)));
       transactions = loadTransactions();
-      if (hadNew) render();
+      render();
     } catch (e) {}
   }
 
@@ -2550,12 +2550,13 @@
     pushToRemoteNow();
   });
 
-  document.getElementById('deleteTxBtn').addEventListener('click', () => {
+  document.getElementById('deleteTxBtn').addEventListener('click', async () => {
     if (editingId) {
-      removeTx(editingId);
+      const delId = editingId;
+      removeTx(delId);
       document.getElementById('txModal').classList.remove('open');
       render();
-      pushToRemoteNow();
+      await pushToRemoteNow();
     }
   });
 
