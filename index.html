@@ -949,7 +949,6 @@
           <button class="brand-menu-item active" data-who="all">✨ 전체 (SJBK)</button>
           <button class="brand-menu-item" data-who="me"><span class="dot dot-me"></span><span class="label-me">소정히메</span></button>
           <button class="brand-menu-item" data-who="you"><span class="dot dot-you"></span><span class="label-you">범구</span></button>
-          <button class="brand-menu-item" data-who="us"><span class="dot dot-us"></span><span class="label-us">오빠랑나</span></button>
         </div>
       </div>
       <div class="month-nav">
@@ -1665,6 +1664,7 @@
   let selectedDate = todayStr;
   let currentView = sessionStorage.getItem('view') || 'calendar';
   let whoFilter = sessionStorage.getItem('whoFilter') || 'all';
+  if (whoFilter === 'us') { whoFilter = 'all'; sessionStorage.setItem('whoFilter', 'all'); }
   let myDeviceIdentity = localStorage.getItem('device:myIdentity') || 'me';
   let calPeriod = 'month';
   let showWholeMonth = false;
