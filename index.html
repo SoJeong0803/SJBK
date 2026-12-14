@@ -642,15 +642,40 @@
     .modal-backdrop.open .sheet { transform: translateY(0); }
 
     #txModal .sheet {
-      height: 96dvh;
-      max-height: 96dvh;
+      height: 100dvh;
+      max-height: 100dvh;
+      border-radius: 0;
       display: flex;
       flex-direction: column;
-      padding: 8px 14px calc(16px + env(safe-area-inset-bottom));
+      padding: max(10px, env(safe-area-inset-top)) 14px calc(16px + env(safe-area-inset-bottom));
     }
-    #txModal .sheet-handle-bar { margin: 0 auto 8px; flex-shrink: 0; }
-    #txModal .sheet-topbar { margin-bottom: 8px; flex-shrink: 0; }
-    #txModal .who-pills { margin-bottom: 6px; flex-shrink: 0; }
+    #txModal .sheet-handle-bar { margin: 0 auto 6px; flex-shrink: 0; }
+    #txModal .sheet-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 8px;
+      flex-shrink: 0;
+    }
+    #txModal .sheet-topbar .circle-btn { flex-shrink: 0; width: 30px; height: 30px; font-size: 14px; }
+    #txModal .sheet-topbar .sub-seg { flex-shrink: 0; padding: 2px; }
+    #txModal .sheet-topbar .sub-seg-btn { padding: 4px 9px; font-size: 11.5px; white-space: nowrap; }
+    #txModal #txDate { flex-shrink: 0; font-size: 11.5px !important; padding: 5px 8px !important; }
+    #txModal #txWhoSelect {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-bottom: 8px;
+      flex-shrink: 0;
+      overflow: visible;
+    }
+    #txModal #txWhoSelect .who-pill {
+      justify-content: center;
+      padding: 7px 6px;
+      font-size: 12.5px;
+      width: 100%;
+    }
     #txModal .calc-screen { padding: 6px 10px; margin-bottom: 8px; flex-shrink: 0; }
     #txModal .calc-val { font-size: 22px; }
     #txModal .cat-grid {
