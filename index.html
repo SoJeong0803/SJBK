@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="theme-color" content="#F4F6F8">
   <meta name="apple-mobile-web-app-title" content="SJBK">
   <link rel="apple-touch-icon" sizes="512x512" href="icon.png?v=3">
   <link rel="icon" type="image/png" href="icon.png?v=3">
@@ -86,7 +87,7 @@
     .app {
       max-width: 680px;
       margin: 0 auto;
-      padding: 10px 14px calc(110px + env(safe-area-inset-bottom));
+      padding: max(10px, env(safe-area-inset-top)) 14px calc(110px + env(safe-area-inset-bottom));
       transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
     }
 
