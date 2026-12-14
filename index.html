@@ -755,38 +755,72 @@
 
   let syncTimer = null;
   let lastLocalSaveAt = 0;
+
   async function pushToRemoteNow() {
     clearTimeout(syncTimer);
     syncTimer = null;
     try {
+      // 1. First pull latest remote transactions to merge, avoiding overwriting partner's records
+      let remoteTxs = [];
+      try {
+        const res = await fetch(REMOTE_BIN_URL, { cache: 'no-store' });
+        if (res.ok) {
+          const data = await res.json();
+          if (data && Array.isArray(data.transactions)) remoteTxs = data.transactions;
+        }
+      } catch (e) {}
+
+      // Map merge
+      const map = new Map();
+      remoteTxs.forEach(t => { if (t && t.id) map.set(t.id, t); });
+      transactions.forEach(t => { if (t && t.id) map.set(t.id, t); });
+      const mergedList = Array.from(map.values());
+      mergedList.sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt || 0) - (a.createdAt || 0));
+
       await fetch(REMOTE_BIN_URL, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', 'X-Bin-Key': REMOTE_BIN_KEY },
-        body: JSON.stringify({ config, transactions })
+        body: JSON.stringify({ config, transactions: mergedList })
       });
+
+      // Update local storage with merged list
+      mergedList.forEach(tx => localStorage.setItem(TX_PREFIX + tx.id, JSON.stringify(tx)));
+      transactions = loadTransactions();
+      render();
     } catch (e) {}
   }
+
   function triggerRemoteSync() {
     lastLocalSaveAt = Date.now();
     clearTimeout(syncTimer);
-    syncTimer = setTimeout(pushToRemoteNow, 500);
+    syncTimer = setTimeout(pushToRemoteNow, 300);
   }
 
   async function pullFromRemote() {
-    if (syncTimer || Date.now() - lastLocalSaveAt < 4000) return;
+    if (syncTimer || Date.now() - lastLocalSaveAt < 3000) return;
     try {
       const res = await fetch(REMOTE_BIN_URL, { cache: 'no-store' });
       if (!res.ok) return;
-      if (syncTimer || Date.now() - lastLocalSaveAt < 4000) return;
+      if (syncTimer || Date.now() - lastLocalSaveAt < 3000) return;
       const data = await res.json();
-      if (data && Array.isArray(data.transactions) && data.transactions.length > 0) {
-        for (let i = localStorage.length - 1; i >= 0; i--) {
-          const k = localStorage.key(i);
-          if (k && k.startsWith(TX_PREFIX)) localStorage.removeItem(k);
-        }
-        data.transactions.forEach(tx => localStorage.setItem(TX_PREFIX + tx.id, JSON.stringify(tx)));
-        transactions = loadTransactions();
+
+      let txChanged = false;
+      if (data && Array.isArray(data.transactions)) {
+        // Merge remote into local without wiping unsynced records
+        const curMap = new Map();
+        transactions.forEach(t => curMap.set(t.id, t));
+        data.transactions.forEach(tx => {
+          if (tx && tx.id) {
+            const existing = curMap.get(tx.id);
+            if (!existing || JSON.stringify(existing) !== JSON.stringify(tx)) {
+              localStorage.setItem(TX_PREFIX + tx.id, JSON.stringify(tx));
+              txChanged = true;
+            }
+          }
+        });
+        if (txChanged) transactions = loadTransactions();
       }
+
       if (data && data.config) {
         config = Object.assign(loadConfig(), data.config);
         saveConfig(config);
@@ -1296,11 +1330,12 @@
     render();
   });
 
-  document.getElementById('saveTxBtn').addEventListener('click', () => {
+  document.getElementById('saveTxBtn').addEventListener('click', async () => {
+    const btn = document.getElementById('saveTxBtn');
     const amount = evalCalc(calcExpr);
     if (amount <= 0) return;
     const dateVal = document.getElementById('txDate').value || selectedDate;
-    saveTx({
+    const newTx = {
       id: editingId || `${Date.now()}_${Math.random().toString(36).slice(2,6)}`,
       who: formWho, type: formType, amount, cat: formCat,
       payer: (formWho === 'us' && formType === 'expense') ? formPayer : 'shared',
@@ -1308,9 +1343,13 @@
       memo: document.getElementById('txMemo').value.trim(),
       recurring: document.getElementById('txRecurring').checked,
       createdAt: editingId ? (transactions.find(t => t.id === editingId)?.createdAt || Date.now()) : Date.now()
-    });
+    };
+    saveTx(newTx);
     selectedDate = dateVal;
     const [y, m] = dateVal.split('-').map(Number); viewYear = y; viewMonth = m - 1;
+    btn.textContent = '저장 중...';
+    await pushToRemoteNow();
+    btn.textContent = '저장하기';
     document.getElementById('txModal').classList.remove('open');
     render();
   });
