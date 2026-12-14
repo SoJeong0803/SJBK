@@ -654,27 +654,69 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+      flex-shrink: 0;
+    }
+    #txModal .sheet-topbar .circle-btn { flex-shrink: 0; width: 32px; height: 32px; font-size: 14px; }
+    #txModal #txDate { flex-shrink: 0; font-size: 13px !important; font-weight: 750; padding: 6px 12px !important; }
+    #txModal .tx-dual-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
       gap: 6px;
       margin-bottom: 8px;
       flex-shrink: 0;
     }
-    #txModal .sheet-topbar .circle-btn { flex-shrink: 0; width: 30px; height: 30px; font-size: 14px; }
-    #txModal .sheet-topbar .sub-seg { flex-shrink: 0; padding: 2px; }
-    #txModal .sheet-topbar .sub-seg-btn { padding: 4px 9px; font-size: 11.5px; white-space: nowrap; }
-    #txModal #txDate { flex-shrink: 0; font-size: 11.5px !important; padding: 5px 8px !important; }
+    #txModal #txTypeSelect {
+      display: inline-flex;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 2px;
+      gap: 2px;
+      flex-shrink: 0;
+    }
+    #txModal #txTypeSelect .sub-seg-btn {
+      padding: 5px 8px;
+      font-size: 11.5px;
+      font-weight: 700;
+      border-radius: 999px;
+      white-space: nowrap;
+      transition: all 0.2s;
+    }
+    #txModal #txTypeSelect .sub-seg-btn.active[data-type="expense"] {
+      background: #EF476F;
+      color: #fff;
+      box-shadow: 0 2px 6px rgba(239, 71, 111, 0.3);
+    }
+    #txModal #txTypeSelect .sub-seg-btn.active[data-type="income"] {
+      background: #1F9E89;
+      color: #fff;
+      box-shadow: 0 2px 6px rgba(31, 158, 137, 0.3);
+    }
+    #txModal #txTypeSelect .sub-seg-btn.active[data-type="transfer"] {
+      background: #3B82F6;
+      color: #fff;
+      box-shadow: 0 2px 6px rgba(59, 130, 246, 0.3);
+    }
     #txModal #txWhoSelect {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 6px;
-      margin-bottom: 8px;
-      flex-shrink: 0;
-      overflow: visible;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      margin-bottom: 0;
+      flex: 1;
+      justify-content: flex-end;
+      overflow-x: auto;
+      scrollbar-width: none;
     }
+    #txModal #txWhoSelect::-webkit-scrollbar { display: none; }
     #txModal #txWhoSelect .who-pill {
       justify-content: center;
-      padding: 7px 6px;
-      font-size: 12.5px;
-      width: 100%;
+      padding: 5px 8px;
+      font-size: 11.5px;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
     #txModal .calc-screen { padding: 6px 10px; margin-bottom: 8px; flex-shrink: 0; }
     #txModal .calc-val { font-size: 22px; }
@@ -1144,19 +1186,21 @@
     <div class="sheet-handle-bar" id="txModalHandle"></div>
     <div class="sheet-topbar">
       <button class="circle-btn" id="closeTxModal">✕</button>
+      <input type="date" id="txDate" style="border:none;background:var(--surface-2);color:var(--text);font-size:13px;font-weight:700;padding:6px 12px;border-radius:999px;outline:none;">
+    </div>
+
+    <!-- Dynamic Type + Who Selector on One Line -->
+    <div class="tx-dual-row">
       <div class="sub-seg" id="txTypeSelect">
         <button class="sub-seg-btn active" data-type="expense">지출</button>
         <button class="sub-seg-btn" data-type="income">수입</button>
-        <button class="sub-seg-btn" data-type="transfer">이체·용돈</button>
+        <button class="sub-seg-btn" data-type="transfer">이체</button>
       </div>
-      <input type="date" id="txDate" style="border:none;background:var(--surface-2);color:var(--text);font-size:12px;font-weight:700;padding:6px 10px;border-radius:999px;outline:none;">
-    </div>
-
-    <!-- Who Selector -->
-    <div class="who-pills" id="txWhoSelect" style="margin-bottom:8px;">
-      <button class="who-pill active" data-who="me"><span class="label-me">소정히메</span></button>
-      <button class="who-pill" data-who="you"><span class="label-you">범구</span></button>
-      <button class="who-pill" data-who="us"><span class="label-us">오빠랑나</span></button>
+      <div class="who-pills" id="txWhoSelect">
+        <button class="who-pill active" data-who="me"><span class="label-me">소정히메</span></button>
+        <button class="who-pill" data-who="you"><span class="label-you">범구</span></button>
+        <button class="who-pill" data-who="us"><span class="label-us">오빠랑나</span></button>
+      </div>
     </div>
 
     <!-- Payer selector for shared expense -->
