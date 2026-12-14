@@ -2115,6 +2115,11 @@
       ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2);
       ctx.arc(cx, cy, innerR, Math.PI * 2, 0, true);
       ctx.fillStyle = '#E5E8EB'; ctx.fill();
+      ctx.fillStyle = '#8B95A1';
+      ctx.font = 'bold 13px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('지출 0원', cx, cy);
     } else {
       sorted.forEach((item, idx) => {
         const sliceA = (item[1] / totalExp) * Math.PI * 2;
@@ -2126,10 +2131,23 @@
         ctx.fill();
         startA += sliceA;
       });
+      ctx.fillStyle = '#191F28';
+      ctx.font = 'bold 13px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(fmt(totalExp) + '원', cx, cy);
     }
 
     const sList = document.getElementById('statsList');
     sList.innerHTML = '';
+    if (sorted.length === 0) {
+      const emptyMsg = document.createElement('div');
+      emptyMsg.style.cssText = 'text-align:center;padding:8px 0 4px;color:var(--text-muted);font-size:12.5px;';
+      emptyMsg.innerHTML = whoFilter === 'all'
+        ? '이번 달 지출 내역이 아직 없어요.'
+        : `현재 <strong>${whoName(whoFilter)}</strong> 지출 내역이 아직 없어요.<br><button type="button" onclick="window._resetToAllFilter()" style="margin-top:8px;border:none;background:var(--primary-soft);color:var(--primary);font-size:12px;font-weight:700;padding:6px 12px;border-radius:999px;cursor:pointer;">✨ 전체(SJBK) 통계 보기</button>`;
+      sList.appendChild(emptyMsg);
+    }
     sorted.forEach((item, idx) => {
       const c = statsMode === 'category' ? getCat('expense', item[0]) : { icon: '💳', name: item[0] };
       const pct = totalExp > 0 ? Math.round((item[1] / totalExp) * 100) : 0;
@@ -2179,10 +2197,12 @@
       foodBox.innerHTML = fHtml;
     }
 
-    // Who comparison
-    const meExp = expenses.filter(t => t.who === 'me').reduce((s, t) => s + t.amount, 0);
-    const youExp = expenses.filter(t => t.who === 'you').reduce((s, t) => s + t.amount, 0);
-    const usExp = expenses.filter(t => t.who === 'us').reduce((s, t) => s + t.amount, 0);
+    // Who comparison (always compare all 3 for the selected month)
+    const ymCur = `${viewYear}-${pad(viewMonth + 1)}`;
+    const allMonthExp = transactions.filter(t => t.date.startsWith(ymCur) && t.type === 'expense');
+    const meExp = allMonthExp.filter(t => t.who === 'me').reduce((s, t) => s + t.amount, 0);
+    const youExp = allMonthExp.filter(t => t.who === 'you').reduce((s, t) => s + t.amount, 0);
+    const usExp = allMonthExp.filter(t => t.who === 'us').reduce((s, t) => s + t.amount, 0);
     document.getElementById('whoCompareContent').innerHTML = `
       <div style="display:grid;grid-template-columns:repeat(3, 1fr);gap:8px;text-align:center;">
         <div style="padding:10px;background:var(--surface-2);border-radius:12px;">
@@ -2925,6 +2945,7 @@
     document.querySelectorAll('#brandFilterMenu .brand-menu-item').forEach(x => x.classList.toggle('active', x.dataset.who === whoFilter));
     render();
   }
+  window._resetToAllFilter = () => setWhoFilter('all');
   const brandBtn = document.getElementById('brandFilterBtn');
   const brandMenu = document.getElementById('brandFilterMenu');
   brandBtn.addEventListener('click', (e) => {
