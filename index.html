@@ -1391,6 +1391,7 @@
   const LOANS_KEY = 'meta:loans';
   const INST_KEY = 'meta:installments';
   const SAV_KEY = 'meta:savings';
+  const DEL_KEY = 'meta:deletedIds';
   const REMOTE_BIN_URL = 'https://jsonstorage.com/VK9rdK7L4Cou-z';
   const REMOTE_BIN_KEY = '726i33_HWvKGPjKKolfF_YiJKuBUQIca';
 
@@ -1455,6 +1456,11 @@
   }
   function removeTx(id) {
     localStorage.removeItem(TX_PREFIX + id);
+    if (!deletedIds.includes(id)) {
+      deletedIds.push(id);
+      if (deletedIds.length > 300) deletedIds = deletedIds.slice(-300);
+      saveList(DEL_KEY, deletedIds);
+    }
     transactions = loadTransactions();
     triggerRemoteSync();
   }
@@ -1463,6 +1469,7 @@
   const today = new Date();
   const todayStr = toDateStr(today);
   let config = loadConfig();
+  let deletedIds = loadList(DEL_KEY);
   let transactions = loadTransactions();
   let loans = loadList(LOANS_KEY);
   let installments = loadList(INST_KEY);
@@ -1496,27 +1503,34 @@
     syncTimer = null;
     try {
       let remoteTxs = [];
+      let remoteDeleted = [];
       try {
         const res = await fetch(REMOTE_BIN_URL, { cache: 'no-store' });
         if (res.ok) {
           const data = await res.json();
           if (data && Array.isArray(data.transactions)) remoteTxs = data.transactions;
+          if (data && Array.isArray(data.deletedIds)) remoteDeleted = data.deletedIds;
         }
       } catch (e) {}
 
+      const mergedDelSet = new Set([...(deletedIds || []), ...remoteDeleted]);
+      deletedIds = Array.from(mergedDelSet).slice(-300);
+      saveList(DEL_KEY, deletedIds);
+
       const map = new Map();
-      remoteTxs.forEach(t => { if (t && t.id) map.set(t.id, t); });
-      transactions.forEach(t => { if (t && t.id) map.set(t.id, t); });
+      remoteTxs.forEach(t => { if (t && t.id && !mergedDelSet.has(t.id)) map.set(t.id, t); });
+      transactions.forEach(t => { if (t && t.id && !mergedDelSet.has(t.id)) map.set(t.id, t); });
       const mergedList = Array.from(map.values());
       mergedList.sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt || 0) - (a.createdAt || 0));
 
       await fetch(REMOTE_BIN_URL, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', 'X-Bin-Key': REMOTE_BIN_KEY },
-        body: JSON.stringify({ config, transactions: mergedList, loans, installments, savings })
+        body: JSON.stringify({ config, transactions: mergedList, loans, installments, savings, deletedIds })
       });
 
       const hadNew = mergedList.length !== transactions.length;
+      deletedIds.forEach(id => localStorage.removeItem(TX_PREFIX + id));
       mergedList.forEach(tx => localStorage.setItem(TX_PREFIX + tx.id, JSON.stringify(tx)));
       transactions = loadTransactions();
       if (hadNew) render();
@@ -1541,11 +1555,23 @@
       const data = JSON.parse(rawText);
 
       let changed = false;
+      if (data && Array.isArray(data.deletedIds)) {
+        const delSet = new Set([...(deletedIds || []), ...data.deletedIds]);
+        deletedIds = Array.from(delSet).slice(-300);
+        saveList(DEL_KEY, deletedIds);
+        deletedIds.forEach(id => {
+          if (localStorage.getItem(TX_PREFIX + id)) {
+            localStorage.removeItem(TX_PREFIX + id);
+            changed = true;
+          }
+        });
+      }
       if (data && Array.isArray(data.transactions)) {
+        const delSet = new Set(deletedIds || []);
         const curMap = new Map();
         transactions.forEach(t => curMap.set(t.id, t));
         data.transactions.forEach(tx => {
-          if (tx && tx.id) {
+          if (tx && tx.id && !delSet.has(tx.id)) {
             const existing = curMap.get(tx.id);
             if (!existing || JSON.stringify(existing) !== JSON.stringify(tx)) {
               localStorage.setItem(TX_PREFIX + tx.id, JSON.stringify(tx));
@@ -2525,7 +2551,12 @@
   });
 
   document.getElementById('deleteTxBtn').addEventListener('click', () => {
-    if (editingId) { removeTx(editingId); document.getElementById('txModal').classList.remove('open'); render(); }
+    if (editingId) {
+      removeTx(editingId);
+      document.getElementById('txModal').classList.remove('open');
+      render();
+      pushToRemoteNow();
+    }
   });
 
   // Global Navigation bindings
