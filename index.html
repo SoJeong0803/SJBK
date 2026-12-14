@@ -465,6 +465,7 @@
     .who-tag-you { background: rgba(59, 130, 246, 0.12); color: var(--color-you); }
     .who-tag-us { background: var(--primary-soft); color: var(--color-us); }
     .sav-num { color: #10B981; font-weight: 800; }
+    .settle-num { color: #3B82F6; font-weight: 800; }
     .tag-install { background: #FEF3C7; color: #D97706; font-size: 9.5px; padding: 1px 5px; border-radius: 4px; font-weight: 700; }
     .tx-amt { font-size: 14.5px; font-weight: 800; white-space: nowrap; margin-left: 8px; }
 
@@ -753,7 +754,7 @@
       color: #fff;
       box-shadow: 0 2px 6px rgba(16, 185, 129, 0.3);
     }
-    #txModal #txTypeSelect .sub-seg-btn.active[data-type="transfer"] {
+    #txModal #txTypeSelect .sub-seg-btn.active[data-type="settle"] {
       background: #3B82F6;
       color: #fff;
       box-shadow: 0 2px 6px rgba(59, 130, 246, 0.3);
@@ -1295,7 +1296,7 @@
         <button class="sub-seg-btn active" data-type="expense">지출</button>
         <button class="sub-seg-btn" data-type="income">수입</button>
         <button class="sub-seg-btn" data-type="savings">저축</button>
-        <button class="sub-seg-btn" data-type="transfer">이체</button>
+        <button class="sub-seg-btn" data-type="settle">정산</button>
       </div>
       <div class="who-pills" id="txWhoSelect">
         <button class="who-pill active" data-who="me"><span class="label-me">소정히메</span></button>
@@ -1316,9 +1317,6 @@
 
     <!-- Calculator Display -->
     <div class="calc-screen" id="calcScreenBox" style="position:relative;cursor:pointer;" title="탭하면 초기화">
-      <div style="position:absolute;left:10px;top:10px;">
-        <button type="button" id="calcClearScreenBtn" style="border:none;background:#FEE2E2;color:#DC2626;font-size:11px;font-weight:800;padding:3px 8px;border-radius:6px;cursor:pointer;">C 전체지우기</button>
-      </div>
       <div class="calc-expr" id="calcExpr">0</div>
       <div class="calc-val num" id="calcDisplay">0원</div>
     </div>
@@ -2154,7 +2152,7 @@
             ${showWholeMonth || searchQuery ? `<span>${t.date.slice(5)}</span>` : ''}
           </div>
         </div>
-        <div class="tx-amt ${t.type === 'income' ? 'inc' : t.type === 'savings' ? 'sav-num' : 'exp'} num">${t.type === 'income' ? '+' : t.type === 'savings' ? '저축 ' : '-'}${fmt(t.amount)}원</div>`;
+        <div class="tx-amt ${t.type === 'income' ? 'inc' : t.type === 'savings' ? 'sav-num' : t.type === 'settle' ? 'settle-num' : 'exp'} num">${t.type === 'income' ? '+' : t.type === 'savings' ? '저축 ' : t.type === 'settle' ? '정산 ' : '-'}${fmt(t.amount)}원</div>`;
       item.addEventListener('click', () => openTxModal(t));
       listEl.appendChild(item);
     });
@@ -2802,27 +2800,53 @@
     }
   });
 
-  // ==================== SETTLE VIEW (정산) ====================
+  // ==================== SETTLE VIEW (정산: + 정산 입력 내역 연동) ====================
   function renderSettleView(ym) {
-    const ymTxs = transactions.filter(t => t.date.startsWith(ym) && t.who === 'us' && t.type === 'expense');
-    let mePaid = 0, youPaid = 0, sharedPaid = 0;
-    ymTxs.forEach(t => {
-      if (t.payer === 'me') mePaid += t.amount;
-      else if (t.payer === 'you') youPaid += t.amount;
-      else sharedPaid += t.amount;
+    const settleTxs = transactions.filter(t => t.date.startsWith(ym) && (t.type === 'settle' || (t.who === 'us' && t.type === 'expense')));
+    let mePaid = 0, youPaid = 0;
+    settleTxs.forEach(t => {
+      if (t.type === 'settle') {
+        if (t.who === 'me') mePaid += t.amount;
+        else if (t.who === 'you') youPaid += t.amount;
+      } else {
+        if (t.payer === 'me') mePaid += t.amount;
+        else if (t.payer === 'you') youPaid += t.amount;
+      }
     });
+    const totalSettle = mePaid + youPaid;
     const diff = Math.round((mePaid - youPaid) / 2);
-    let msg = '정산할 금액이 없어요 ✨';
+    let msg = '정산할 내역이 없어요 ✨';
+    if (totalSettle > 0 && diff === 0) msg = '두 분이 똑같이 냈어요! 정산 완료 ✨';
     if (diff > 0) msg = `${config.you} → ${config.me}에게 <strong class="num">${fmt(diff)}원</strong> 보내기`;
     if (diff < 0) msg = `${config.me} → ${config.you}에게 <strong class="num">${fmt(Math.abs(diff))}원</strong> 보내기`;
+
+    let listHtml = '';
+    if (settleTxs.length > 0) {
+      listHtml = `<div style="margin-top:12px;display:flex;flex-direction:column;gap:8px;">`;
+      settleTxs.forEach(t => {
+        const c = getCat(t.type, t.cat);
+        const payerName = t.type === 'settle' ? whoName(t.who) : (t.payer === 'me' ? config.me : t.payer === 'you' ? config.you : '공동');
+        listHtml += `
+          <div onclick="window._openTxById('${t.id}')" style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:var(--surface-2);border-radius:12px;cursor:pointer;">
+            <div>
+              <div style="font-size:13.5px;font-weight:700;">${c.icon} ${t.title || c.name}</div>
+              <div style="font-size:11.5px;color:var(--text-sub);">${payerName} 결제 · ${t.date.slice(5)}${t.memo ? ' · ' + t.memo : ''}</div>
+            </div>
+            <div class="num" style="font-weight:800;color:#3B82F6;">${fmt(t.amount)}원</div>
+          </div>`;
+      });
+      listHtml += `</div>`;
+    } else {
+      listHtml = `<div style="text-align:center;padding:18px 0 4px;color:var(--text-muted);font-size:12.5px;">+ 버튼에서 <strong>정산</strong>을 선택해 금액을 올리면 여기에 바로 모여요!</div>`;
+    }
 
     document.getElementById('settleContent').innerHTML = `
       <div style="padding:14px;border-radius:14px;background:var(--primary-soft);text-align:center;font-size:15px;font-weight:700;margin-bottom:12px;">${msg}</div>
       <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;">
         <div style="padding:10px;background:var(--surface-2);border-radius:12px;"><div style="font-size:11px;color:var(--text-sub);">${config.me} 결제</div><div class="num" style="font-weight:800;">${fmt(mePaid)}원</div></div>
         <div style="padding:10px;background:var(--surface-2);border-radius:12px;"><div style="font-size:11px;color:var(--text-sub);">${config.you} 결제</div><div class="num" style="font-weight:800;">${fmt(youPaid)}원</div></div>
-        <div style="padding:10px;background:var(--surface-2);border-radius:12px;"><div style="font-size:11px;color:var(--text-sub);">공통 결제</div><div class="num" style="font-weight:800;">${fmt(sharedPaid)}원</div></div>
-      </div>`;
+        <div style="padding:10px;background:var(--surface-2);border-radius:12px;"><div style="font-size:11px;color:var(--text-sub);">총 정산액</div><div class="num" style="font-weight:800;">${fmt(totalSettle)}원</div></div>
+      </div>${listHtml}`;
   }
 
   // ==================== SETTINGS VIEW (기타 / 설정) ====================
@@ -3044,7 +3068,12 @@
     }
     updateCalcDisplay();
   });
-  document.getElementById('calcClearScreenBtn').addEventListener('click', (e) => {
+  window._openTxById = (id) => {
+    const found = transactions.find(t => t.id === id);
+    if (found) openTxModal(found);
+  };
+  const clearScrBtn = document.getElementById('calcClearScreenBtn');
+  if (clearScrBtn) clearScrBtn.addEventListener('click', (e) => {
     e.stopPropagation();
     calcExpr = '0';
     updateCalcDisplay();
