@@ -1189,6 +1189,7 @@
         <div class="sub-seg" id="catEditTypeSeg">
           <button class="sub-seg-btn active" data-ctype="expense">지출</button>
           <button class="sub-seg-btn" data-ctype="income">수입</button>
+          <button class="sub-seg-btn" data-ctype="savings">저축</button>
         </div>
       </div>
       <div class="cat-edit-list" id="catEditList"></div>
@@ -2613,16 +2614,29 @@
     document.getElementById('setUsName').value = config.us;
     document.getElementById('setBudget').value = config.budget ? fmt(config.budget) : '';
     const listEl = document.getElementById('catEditList');
+    if (!config.savingsCats) config.savingsCats = cloneCats(DEFAULT_SAVINGS_CATS);
     const cats = getCats(editCatType);
     listEl.innerHTML = '';
     cats.forEach((cat, idx) => {
       const row = document.createElement('div'); row.className = 'cat-edit-row';
-      row.innerHTML = `<input class="cat-emoji-inp" maxlength="12" value="${cat.icon}"><input class="cat-name-inp" maxlength="12" value="${cat.name}"><button class="circle-btn" style="width:30px;height:30px;font-size:12px;color:var(--exp);">✕</button>`;
-      const [em, nm, del] = row.children;
+      row.innerHTML = `<input class="cat-emoji-inp" maxlength="12" value="${cat.icon}"><input class="cat-name-inp" maxlength="12" value="${cat.name}"><button class="circle-btn" style="width:28px;height:28px;font-size:11px;" title="위로">▲</button><button class="circle-btn" style="width:28px;height:28px;font-size:11px;" title="아래로">▼</button><button class="circle-btn" style="width:28px;height:28px;font-size:12px;color:var(--exp);" title="삭제">✕</button>`;
+      const [em, nm, upBtn, downBtn, del] = row.children;
       em.addEventListener('focus', () => lastFocusedEmoji = em);
-      em.addEventListener('input', () => { cat.icon = em.value.trim() || '📌'; saveConfig(config); triggerRemoteSync(); });
-      nm.addEventListener('input', () => { cat.name = nm.value.trim() || '기타'; saveConfig(config); triggerRemoteSync(); });
-      del.addEventListener('click', () => { if (cats.length > 1) { cats.splice(idx, 1); saveConfig(config); triggerRemoteSync(); renderSettingsView(); } });
+      em.addEventListener('input', () => { cat.icon = em.value.trim() || '📌'; lastLocalSaveAt = Date.now(); saveConfig(config); triggerRemoteSync(); });
+      nm.addEventListener('input', () => { cat.name = nm.value.trim() || '기타'; lastLocalSaveAt = Date.now(); saveConfig(config); triggerRemoteSync(); });
+      upBtn.addEventListener('click', () => {
+        if (idx > 0) {
+          [cats[idx - 1], cats[idx]] = [cats[idx], cats[idx - 1]];
+          lastLocalSaveAt = Date.now(); saveConfig(config); triggerRemoteSync(); renderSettingsView();
+        }
+      });
+      downBtn.addEventListener('click', () => {
+        if (idx < cats.length - 1) {
+          [cats[idx], cats[idx + 1]] = [cats[idx + 1], cats[idx]];
+          lastLocalSaveAt = Date.now(); saveConfig(config); triggerRemoteSync(); renderSettingsView();
+        }
+      });
+      del.addEventListener('click', () => { if (cats.length > 1) { cats.splice(idx, 1); lastLocalSaveAt = Date.now(); saveConfig(config); triggerRemoteSync(); renderSettingsView(); } });
       listEl.appendChild(row);
     });
 
