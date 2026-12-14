@@ -1641,39 +1641,36 @@
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
   }
 
-  // Wallets rendering (신용카드는 이번 달 통장에서 즉시 안 빠지고 다음 달 대금으로 나가는 점 반영!)
+  // Wallets rendering
   function renderWallets(ym) {
     const ymTxs = transactions.filter(t => t.date.startsWith(ym));
-    const pYm = prevYm(ym);
-    const prevTxs = transactions.filter(t => t.date.startsWith(pYm));
 
     function calcWallet(whoKey) {
       const inc = ymTxs.filter(t => t.who === whoKey && (t.type === 'income' || (whoKey === 'us' && t.type === 'transfer'))).reduce((s, t) => s + t.amount, 0);
-      const immExp = ymTxs.filter(t => t.who === whoKey && t.type === 'expense' && !isCreditMethod(t.method)).reduce((s, t) => s + t.amount, 0);
-      const prevCreditBill = prevTxs.filter(t => t.who === whoKey && t.type === 'expense' && isCreditMethod(t.method)).reduce((s, t) => s + t.amount, 0);
-      const totalOutThisMonth = immExp + prevCreditBill;
-      const nextMonthCard = ymTxs.filter(t => t.who === whoKey && t.type === 'expense' && isCreditMethod(t.method)).reduce((s, t) => s + t.amount, 0);
-      return { inc, out: totalOutThisMonth, net: inc - totalOutThisMonth, nextMonthCard };
+      const totalExp = ymTxs.filter(t => t.who === whoKey && t.type === 'expense').reduce((s, t) => s + t.amount, 0);
+      const creditExp = ymTxs.filter(t => t.who === whoKey && t.type === 'expense' && isCreditMethod(t.method)).reduce((s, t) => s + t.amount, 0);
+      const net = inc - totalExp;
+      return { inc, exp: totalExp, net, creditExp };
     }
 
     const meW = calcWallet('me');
     document.getElementById('walletIncMe').textContent = `+${fmt(meW.inc)}`;
-    document.getElementById('walletExpMe').textContent = `-${fmt(meW.out)}`;
+    document.getElementById('walletExpMe').textContent = `-${fmt(meW.exp)}`;
     document.getElementById('walletBalMe').textContent = `${meW.net >= 0 ? '+' : ''}${fmt(meW.net)}원`;
     document.getElementById('walletMe').classList.toggle('active-owner', myDeviceIdentity === 'me');
 
     const youW = calcWallet('you');
     document.getElementById('walletIncYou').textContent = `+${fmt(youW.inc)}`;
-    document.getElementById('walletExpYou').textContent = `-${fmt(youW.out)}`;
+    document.getElementById('walletExpYou').textContent = `-${fmt(youW.exp)}`;
     document.getElementById('walletBalYou').textContent = `${youW.net >= 0 ? '+' : ''}${fmt(youW.net)}원`;
     document.getElementById('walletYou').classList.toggle('active-owner', myDeviceIdentity === 'you');
 
     const usW = calcWallet('us');
     document.getElementById('walletIncUs').textContent = `+${fmt(usW.inc)}`;
-    document.getElementById('walletExpUs').textContent = `-${fmt(usW.out)}`;
+    document.getElementById('walletExpUs').textContent = `-${fmt(usW.exp)}`;
     document.getElementById('walletBalUs').textContent = `${usW.net >= 0 ? '+' : ''}${fmt(usW.net)}원`;
 
-    const totalNextCard = meW.nextMonthCard + youW.nextMonthCard + usW.nextMonthCard;
+    const totalNextCard = meW.creditExp + youW.creditExp + usW.creditExp;
     const banner = document.getElementById('creditNextMonthBanner');
     if (totalNextCard > 0) {
       banner.classList.remove('hidden');
