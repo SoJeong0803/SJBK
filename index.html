@@ -965,8 +965,8 @@
     </div>
     <div class="topbar-actions">
       <button class="icon-btn" id="todayBtn" title="오늘" style="font-size:11px;font-weight:700;">오늘</button>
-      <button class="icon-btn" id="syncManualBtn" title="새로고침">🔄</button>
       <button class="icon-btn" id="searchToggleBtn" title="검색">🔍</button>
+      <button class="icon-btn" id="openSettingsBtn" title="설정">⚙️</button>
     </div>
   </div>
 
@@ -1012,14 +1012,16 @@
     </div>
   </div>
 
-  <!-- ==================== VIEW 1: Calendar (월력) ==================== -->
+  <!-- ==================== VIEW 1: 가계부 (월간·주간·일간·할부·정산) ==================== -->
   <div id="viewCalendar">
     <div class="card">
-      <div class="card-head">
+      <div class="card-head" style="flex-wrap:wrap;gap:6px;">
         <div class="sub-seg" id="calPeriodSeg">
           <button class="sub-seg-btn active" data-period="month">월간</button>
           <button class="sub-seg-btn" data-period="week">주간</button>
           <button class="sub-seg-btn" data-period="day">일간</button>
+          <button class="sub-seg-btn" data-period="installments">할부</button>
+          <button class="sub-seg-btn" data-period="settle">정산</button>
         </div>
         <button class="sub-seg-btn" id="listModeBtn" style="color:var(--primary);font-weight:700;">이번 달 전체</button>
       </div>
@@ -1032,9 +1034,31 @@
       </div>
       <div id="calWeekBox" class="hidden"></div>
       <div id="calDayBox" class="hidden"></div>
+
+      <!-- 가계부 내 할부 서브탭 -->
+      <div id="calInstBox" class="hidden">
+        <div style="background:linear-gradient(135deg, #F59E0B 0%, #D97706 100%);color:#fff;border-radius:14px;padding:12px 14px;margin-bottom:12px;">
+          <div style="font-size:11.5px;opacity:0.9;">진행 중인 할부 잔액</div>
+          <div class="num" id="totalInstBal" style="font-size:22px;font-weight:850;margin:2px 0 6px;">0원</div>
+          <div style="font-size:11.5px;opacity:0.95;border-top:1px solid rgba(255,255,255,0.2);padding-top:6px;">
+            이번 달 할부 청구 예정: <strong class="num" id="monthlyInstPay">0원</strong>
+          </div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <span style="font-size:14px;font-weight:800;">할부 목록</span>
+          <button class="sub-seg-btn active" id="openAddInstBtn" style="background:var(--primary);color:#fff;font-weight:700;">+ 할부 등록</button>
+        </div>
+        <div id="installmentList"></div>
+      </div>
+
+      <!-- 가계부 내 정산 서브탭 (여행/공동 정산용) -->
+      <div id="calSettleBox" class="hidden">
+        <div style="font-size:14px;font-weight:800;margin-bottom:8px;">이번 달 두 사람 정산 (1/2)</div>
+        <div id="settleContent"></div>
+      </div>
     </div>
 
-    <div class="card">
+    <div class="card" id="txListCard">
       <div class="card-head">
         <span class="card-title" id="listTitle">오늘 내역</span>
       </div>
@@ -1067,11 +1091,39 @@
     </div>
   </div>
 
-  <!-- ==================== VIEW 3: Stats (통계) ==================== -->
+  <!-- ==================== VIEW 3: Stats (통계: 월간/연간 + 지난달 비교 추이) ==================== -->
   <div id="viewStats" class="hidden">
+    <div class="card" style="padding:10px 14px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <span style="font-size:14px;font-weight:800;">📊 통계 기간</span>
+        <div class="sub-seg" id="statsPeriodSeg">
+          <button class="sub-seg-btn active" data-speriod="month">이번 달</button>
+          <button class="sub-seg-btn" data-speriod="year">연간 전체</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 지난달 대비 & 6개월 추이 그래프 -->
+    <div class="card" id="statsTrendCard">
+      <div class="card-head">
+        <span class="card-title">📈 지난달 대비 & 6개월 추이</span>
+      </div>
+      <div id="momCompareBox" style="padding:10px 12px;border-radius:12px;background:var(--surface-2);font-size:13px;font-weight:700;margin-bottom:10px;"></div>
+      <canvas id="trendChartCanvas" width="320" height="150" style="width:100%;height:150px;"></canvas>
+    </div>
+
+    <!-- 연간 통계 카드 -->
+    <div class="card hidden" id="statsAnnualCard">
+      <div class="card-head">
+        <span class="card-title" id="annualTitle">2026년 연간 요약</span>
+      </div>
+      <div id="annualSummaryBox" style="margin-bottom:12px;"></div>
+      <canvas id="annualChartCanvas" width="320" height="160" style="width:100%;height:160px;"></canvas>
+    </div>
+
     <div class="card">
       <div class="card-head">
-        <span class="card-title">카테고리별 지출</span>
+        <span class="card-title" id="statsDonutTitle">카테고리별 지출</span>
         <div class="sub-seg" id="statsModeSeg">
           <button class="sub-seg-btn active" data-smode="category">분류별</button>
           <button class="sub-seg-btn" data-smode="method">수단별</button>
@@ -1083,7 +1135,7 @@
       <div id="statsList"></div>
     </div>
 
-    <!-- 식비 심층 분석 카드 (범구 님 요청: 외식/집밥/술/유흥/배달 등 세부 통계) -->
+    <!-- 식비 심층 분석 카드 -->
     <div class="card">
       <div class="card-head">
         <span class="card-title">🍽️ 식비 & 유흥 심층 분석</span>
@@ -1097,74 +1149,59 @@
     </div>
   </div>
 
-  <!-- ==================== VIEW 4: Loans (대출 탭 - 범구 님 요청) ==================== -->
-  <div id="viewLoans" class="hidden">
-    <div class="card" style="background:linear-gradient(135deg, #1F9E89 0%, #157363 100%);color:#fff;">
-      <div style="font-size:12px;opacity:0.9;">총 대출 잔액</div>
-      <div class="num" id="totalLoanBal" style="font-size:26px;font-weight:850;margin:4px 0 10px;">0원</div>
-      <div style="display:flex;justify-content:space-between;font-size:12px;opacity:0.95;border-top:1px solid rgba(255,255,255,0.2);padding-top:8px;">
-        <span>이번 달 나가는 돈: <strong class="num" id="monthlyLoanPay">0원</strong></span>
-        <span>평균 이율: <strong class="num" id="avgLoanRate">0%</strong></span>
+  <!-- ==================== VIEW 4: Assets (자산: 미래자산 대시보드 · 저축 · 대출) ==================== -->
+  <div id="viewAssets" class="hidden">
+    <!-- 미래자산 대시보드 Hero Card -->
+    <div class="card" style="background:linear-gradient(135deg, #0F766E 0%, #1F9E89 60%, #10B981 100%);color:#fff;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <span style="font-size:12px;opacity:0.9;font-weight:700;">💎 우리 미래 순자산 (저축 - 대출)</span>
+        <button id="editAssetGoalBtn" style="border:none;background:rgba(255,255,255,0.2);color:#fff;font-size:11px;font-weight:700;padding:4px 9px;border-radius:999px;cursor:pointer;">목표 설정</button>
+      </div>
+      <div class="num" id="netWorthVal" style="font-size:28px;font-weight:850;margin:4px 0 8px;">0원</div>
+      <div id="assetGoalBox" style="margin-bottom:10px;"></div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;font-size:11.5px;border-top:1px solid rgba(255,255,255,0.22);padding-top:8px;text-align:center;">
+        <div><div style="opacity:0.85;">총 저축(+)</div><strong class="num" id="dashTotalSav">0원</strong></div>
+        <div><div style="opacity:0.85;">총 대출(-)</div><strong class="num" id="dashTotalLoan">0원</strong></div>
+        <div><div style="opacity:0.85;">월 순저축</div><strong class="num" id="dashMonthlyNet">0원</strong></div>
       </div>
     </div>
 
-    <div class="card">
-      <div class="card-head">
-        <span class="card-title">대출 목록 & 상환 일정</span>
-        <button class="sub-seg-btn active" id="openAddLoanBtn" style="background:var(--primary);color:#fff;font-weight:700;">+ 대출 등록</button>
+    <div class="card" style="padding:10px 14px;">
+      <div class="sub-seg" id="assetSubSeg" style="width:100%;display:grid;grid-template-columns:1fr 1fr;">
+        <button class="sub-seg-btn active" data-asub="savings">🐷 저축 · 청약 · 파킹</button>
+        <button class="sub-seg-btn" data-asub="loans">🏦 대출 관리</button>
       </div>
-      <div id="loanList"></div>
+    </div>
+
+    <!-- 자산 내 저축 섹션 -->
+    <div id="assetSavingsBox">
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">적금 · 청약 · 파킹통장</span>
+          <button class="sub-seg-btn active" id="openAddSavBtn" style="background:var(--primary);color:#fff;font-weight:700;">+ 저축 등록</button>
+        </div>
+        <div id="savingsList"></div>
+      </div>
+    </div>
+
+    <!-- 자산 내 대출 섹션 -->
+    <div id="assetLoansBox" class="hidden">
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">대출 목록 & 상환 일정</span>
+          <button class="sub-seg-btn active" id="openAddLoanBtn" style="background:var(--primary);color:#fff;font-weight:700;">+ 대출 등록</button>
+        </div>
+        <div id="loanList"></div>
+      </div>
     </div>
   </div>
 
-  <!-- ==================== VIEW 5: Installments (할부 탭 - 범구 님 요청) ==================== -->
-  <div id="viewInstallments" class="hidden">
-    <div class="card" style="background:linear-gradient(135deg, #F59E0B 0%, #D97706 100%);color:#fff;">
-      <div style="font-size:12px;opacity:0.9;">진행 중인 할부 잔액</div>
-      <div class="num" id="totalInstBal" style="font-size:26px;font-weight:850;margin:4px 0 10px;">0원</div>
-      <div style="font-size:12px;opacity:0.95;border-top:1px solid rgba(255,255,255,0.2);padding-top:8px;">
-        이번 달 할부 청구 예정: <strong class="num" id="monthlyInstPay">0원</strong>
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="card-head">
-        <span class="card-title">할부 목록 (숫자 제한 없음)</span>
-        <button class="sub-seg-btn active" id="openAddInstBtn" style="background:var(--primary);color:#fff;font-weight:700;">+ 할부 등록</button>
-      </div>
-      <div id="installmentList"></div>
-    </div>
-  </div>
-
-  <!-- ==================== VIEW 6: Savings (적금 탭 - 범구 님 요청) ==================== -->
-  <div id="viewSavings" class="hidden">
-    <div class="card" style="background:linear-gradient(135deg, #10B981 0%, #059669 100%);color:#fff;">
-      <div style="font-size:12px;opacity:0.9;">총 누적 적금 잔액</div>
-      <div class="num" id="totalSavingsBal" style="font-size:26px;font-weight:850;margin:4px 0 10px;">0원</div>
-      <div style="font-size:12px;opacity:0.95;border-top:1px solid rgba(255,255,255,0.2);padding-top:8px;">
-        이번 달 저축액: <strong class="num" id="monthlySavingsPay">0원</strong>
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="card-head">
-        <span class="card-title">적금 & 예금 목록</span>
-        <button class="sub-seg-btn active" id="openAddSavBtn" style="background:var(--primary);color:#fff;font-weight:700;">+ 적금 등록</button>
-      </div>
-      <div id="savingsList"></div>
-    </div>
-  </div>
-
-  <!-- ==================== VIEW 7: Settlement (정산) ==================== -->
-  <div id="viewSettle" class="hidden">
-    <div class="card">
-      <div class="card-head"><span class="card-title">이번 달 두 사람 정산 (1/2)</span></div>
-      <div id="settleContent"></div>
-    </div>
-  </div>
-
-  <!-- ==================== VIEW 8: Settings (기타 / 설정) ==================== -->
+  <!-- ==================== VIEW 5: Settings (상단 톱니 설정) ==================== -->
   <div id="viewSettings" class="hidden">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <button class="sub-seg-btn active" id="backFromSettingsBtn" style="background:var(--surface);border:1px solid var(--border);font-weight:700;">← 가계부로 돌아가기</button>
+      <span style="font-size:13px;font-weight:800;color:var(--text-sub);">⚙️ SJBK 설정</span>
+    </div>
     <div class="card">
       <div class="card-head"><span class="card-title">사용자 이름 & 예산</span></div>
       <span class="sec-label">이 폰 주인 (내 폰에서 + 누를 때 기본 선택)</span>
@@ -1221,23 +1258,25 @@
         <button class="sub-seg-btn active" id="addCardBtn" style="background:var(--primary);color:#fff;height:38px;padding:0 12px;white-space:nowrap;flex-shrink:0;">+ 추가</button>
       </div>
     </div>
+
+    <!-- 고정지출 · 반복 저축 관리 -->
+    <div class="card">
+      <div class="card-head"><span class="card-title">🔁 고정지출 · 반복 저축 관리</span></div>
+      <div id="recurringRulesList" style="font-size:12.5px;color:var(--text-sub);"></div>
+    </div>
   </div>
 </div>
 
 <!-- Floating Add Button -->
 <button class="fab" id="addFab" aria-label="내역 추가">+</button>
 
-<!-- Floating 8-Item Bottom Nav Bar (범구 님 요청 순서) -->
+<!-- Floating 4-Item Bottom Nav Bar (가계부 · 예산 · 통계 · 자산) -->
 <div class="bottom-nav-wrap">
   <nav class="bottom-nav">
-    <button class="nav-item active" data-view="calendar"><span class="nav-ic">📅</span><span>월력</span></button>
-    <button class="nav-item" data-view="budget"><span class="nav-ic">💳</span><span>예산</span></button>
+    <button class="nav-item active" data-view="calendar"><span class="nav-ic">📅</span><span>가계부</span></button>
+    <button class="nav-item" data-view="budget"><span class="nav-ic">🏺</span><span>예산</span></button>
     <button class="nav-item" data-view="stats"><span class="nav-ic">📊</span><span>통계</span></button>
-    <button class="nav-item" data-view="loans"><span class="nav-ic">🏦</span><span>대출</span></button>
-    <button class="nav-item" data-view="installments"><span class="nav-ic">🗓️</span><span>할부</span></button>
-    <button class="nav-item" data-view="savings"><span class="nav-ic">🐷</span><span>적금</span></button>
-    <button class="nav-item" data-view="settle"><span class="nav-ic">⚖️</span><span>정산</span></button>
-    <button class="nav-item" data-view="settings"><span class="nav-ic">⚙️</span><span>기타</span></button>
+    <button class="nav-item" data-view="assets"><span class="nav-ic">💎</span><span>자산</span></button>
   </nav>
 </div>
 
@@ -1306,11 +1345,21 @@
       </div>
       <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
         <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;cursor:pointer;">
-          <input type="checkbox" id="txRecurring" style="accent-color:var(--primary);width:16px;height:16px;"> 🔁 매달 반복
+          <input type="checkbox" id="txRecurring" style="accent-color:var(--primary);width:16px;height:16px;"> 🔁 반복 자동기입
         </label>
         <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;cursor:pointer;">
           <input type="checkbox" id="txIsInstallment" style="accent-color:var(--primary);width:16px;height:16px;"> 🗓️ 할부 결제
         </label>
+      </div>
+      <div id="txRecurringBox" class="hidden" style="padding:8px 10px;background:var(--surface-2);border-radius:12px;border:1px dashed var(--border-dark);">
+        <div style="display:flex;align-items:center;gap:6px;">
+          <select id="txRecurringUnit" class="form-input" style="height:34px;flex:1;">
+            <option value="forever">매달 계속 반복</option>
+            <option value="months">몇 개월 동안 반복</option>
+            <option value="years">몇 년 동안 반복</option>
+          </select>
+          <input type="number" id="txRecurringCount" min="2" max="120" value="12" class="form-input num hidden" style="height:34px;width:85px;text-align:right;">
+        </div>
       </div>
       <div id="txInstallmentBox" class="hidden" style="padding:10px;background:var(--surface-2);border-radius:12px;border:1px dashed var(--border-dark);">
         <div class="form-row-2" style="margin-bottom:4px;">
@@ -1603,6 +1652,7 @@
   const LOANS_KEY = 'meta:loans';
   const INST_KEY = 'meta:installments';
   const SAV_KEY = 'meta:savings';
+  const REC_KEY = 'meta:recurring';
   const DEL_KEY = 'meta:deletedIds';
   const REMOTE_BIN_URL = 'https://jsonstorage.com/VK9rdK7L4Cou-z';
   const REMOTE_BIN_KEY = '726i33_HWvKGPjKKolfF_YiJKuBUQIca';
@@ -1626,7 +1676,8 @@
           expenseCats: Array.isArray(p.expenseCats) && p.expenseCats.length ? p.expenseCats : cloneCats(DEFAULT_EXPENSE_CATS),
           incomeCats: Array.isArray(p.incomeCats) && p.incomeCats.length ? p.incomeCats : cloneCats(DEFAULT_INCOME_CATS),
           savingsCats: Array.isArray(p.savingsCats) && p.savingsCats.length ? p.savingsCats : cloneCats(DEFAULT_SAVINGS_CATS),
-          cards: Array.isArray(p.cards) && p.cards.length ? p.cards : DEFAULT_CARDS.map(c => ({...c}))
+          cards: Array.isArray(p.cards) && p.cards.length ? p.cards : DEFAULT_CARDS.map(c => ({...c})),
+          assetGoal: Number(p.assetGoal) || 0
         };
       }
     } catch (e) {}
@@ -1635,7 +1686,8 @@
       expenseCats: cloneCats(DEFAULT_EXPENSE_CATS),
       incomeCats: cloneCats(DEFAULT_INCOME_CATS),
       savingsCats: cloneCats(DEFAULT_SAVINGS_CATS),
-      cards: DEFAULT_CARDS.map(c => ({...c}))
+      cards: DEFAULT_CARDS.map(c => ({...c})),
+      assetGoal: 0
     };
   }
   function saveConfig(cfg) { localStorage.setItem(CONFIG_KEY, JSON.stringify(cfg)); }
@@ -1688,18 +1740,60 @@
   let loans = loadList(LOANS_KEY);
   let installments = loadList(INST_KEY);
   let savings = loadList(SAV_KEY);
+  let recurringRules = loadList(REC_KEY);
 
   let viewYear = today.getFullYear();
   let viewMonth = today.getMonth();
   let selectedDate = todayStr;
   let currentView = sessionStorage.getItem('view') || 'calendar';
+  if (['loans', 'savings'].includes(currentView)) currentView = 'assets';
+  if (['installments', 'settle'].includes(currentView)) currentView = 'calendar';
   let whoFilter = sessionStorage.getItem('whoFilter') || 'all';
   if (whoFilter === 'us') { whoFilter = 'all'; sessionStorage.setItem('whoFilter', 'all'); }
   let myDeviceIdentity = localStorage.getItem('device:myIdentity') || 'me';
   let calPeriod = 'month';
   let showWholeMonth = false;
   let statsMode = 'category';
+  let statsPeriod = 'month';
+  let assetSub = 'savings';
   let searchQuery = '';
+
+  function processRecurringRules() {
+    if (!Array.isArray(recurringRules) || recurringRules.length === 0) return false;
+    const delSet = new Set(deletedIds || []);
+    const curY = today.getFullYear(), curM = today.getMonth() + 1;
+    let addedAny = false;
+    recurringRules.forEach(rule => {
+      if (!rule || !rule.startDate) return;
+      const [sy, sm, sd] = rule.startDate.split('-').map(Number);
+      const maxMonths = rule.totalMonths > 0 ? rule.totalMonths : 120;
+      for (let i = 0; i < maxMonths; i++) {
+        const d = new Date(sy, (sm - 1) + i, 1);
+        const y = d.getFullYear(), m = d.getMonth() + 1;
+        if (y > curY || (y === curY && m > curM)) break;
+        const lastDay = new Date(y, m, 0).getDate();
+        const day = Math.min(sd, lastDay);
+        const ds = `${y}-${pad(m)}-${pad(day)}`;
+        if (ds > todayStr) break;
+        const ym = `${y}-${pad(m)}`;
+        const recTxId = `rec_${rule.id}_${ym}`;
+        if (!delSet.has(recTxId) && !localStorage.getItem(TX_PREFIX + recTxId)) {
+          const txObj = {
+            id: recTxId,
+            who: rule.who, type: rule.type, amount: rule.amount, cat: rule.cat,
+            payer: rule.payer || 'shared', date: ds, method: rule.method || '',
+            title: rule.title || '', memo: rule.memo || '',
+            recurring: true, installment: null, createdAt: Date.now()
+          };
+          localStorage.setItem(TX_PREFIX + recTxId, JSON.stringify(txObj));
+          addedAny = true;
+        }
+      }
+    });
+    if (addedAny) transactions = loadTransactions();
+    return addedAny;
+  }
+  processRecurringRules();
 
   function getCats(type) {
     if (type === 'income') return config.incomeCats;
@@ -1745,7 +1839,7 @@
       await fetch(REMOTE_BIN_URL, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', 'X-Bin-Key': REMOTE_BIN_KEY },
-        body: JSON.stringify({ config, transactions: mergedList, loans, installments, savings, deletedIds })
+        body: JSON.stringify({ config, transactions: mergedList, loans, installments, savings, recurringRules, deletedIds })
       });
 
       const hadNew = mergedList.length !== transactions.length;
@@ -1808,6 +1902,7 @@
       if (data && Array.isArray(data.loans)) { loans = data.loans; saveList(LOANS_KEY, loans); }
       if (data && Array.isArray(data.installments)) { installments = data.installments; saveList(INST_KEY, installments); }
       if (data && Array.isArray(data.savings)) { savings = data.savings; saveList(SAV_KEY, savings); }
+      if (data && Array.isArray(data.recurringRules)) { recurringRules = data.recurringRules; saveList(REC_KEY, recurringRules); processRecurringRules(); }
 
       const editingSettings = currentView === 'settings' && document.activeElement && document.activeElement.closest('#viewSettings');
       if (!editingSettings) render();
@@ -1858,7 +1953,7 @@
     renderWallets(ym);
 
     // Switch Views
-    ['calendar', 'budget', 'stats', 'loans', 'installments', 'savings', 'settle', 'settings'].forEach(v => {
+    ['calendar', 'budget', 'stats', 'assets', 'settings'].forEach(v => {
       const el = document.getElementById('view' + v.charAt(0).toUpperCase() + v.slice(1));
       if (el) el.classList.toggle('hidden', currentView !== v);
     });
@@ -1867,10 +1962,7 @@
     if (currentView === 'calendar') renderCalendarView(ym, monthTxs);
     if (currentView === 'budget') renderBudgetView(totalExp);
     if (currentView === 'stats') renderStatsView(monthTxs);
-    if (currentView === 'loans') renderLoansView();
-    if (currentView === 'installments') renderInstallmentsView();
-    if (currentView === 'savings') renderSavingsView();
-    if (currentView === 'settle') renderSettleView(ym);
+    if (currentView === 'assets') renderAssetsView();
     if (currentView === 'settings') renderSettingsView();
   }
 
@@ -1921,11 +2013,19 @@
     document.getElementById('walletUs').classList.toggle('active-owner', whoFilter === 'all');
   }
 
-  // Calendar View
+  // Calendar View (가계부: 월간 · 주간 · 일간 · 할부 · 정산)
   function renderCalendarView(ym, monthTxs) {
+    const isListView = ['month', 'week', 'day'].includes(calPeriod);
     document.getElementById('calMonthBox').classList.toggle('hidden', calPeriod !== 'month');
     document.getElementById('calWeekBox').classList.toggle('hidden', calPeriod !== 'week');
     document.getElementById('calDayBox').classList.toggle('hidden', calPeriod !== 'day');
+    document.getElementById('calInstBox').classList.toggle('hidden', calPeriod !== 'installments');
+    document.getElementById('calSettleBox').classList.toggle('hidden', calPeriod !== 'settle');
+    document.getElementById('listModeBtn').classList.toggle('hidden', !isListView);
+    document.getElementById('txListCard').classList.toggle('hidden', !isListView);
+
+    if (calPeriod === 'installments') { renderInstallmentsView(); return; }
+    if (calPeriod === 'settle') { renderSettleView(ym); return; }
 
     if (calPeriod === 'month') {
       const grid = document.getElementById('calGrid');
@@ -2130,9 +2230,91 @@
       </div>`;
   }
 
-  // Stats View (with Deep Food/Entertainment Breakdown!)
+  // Stats View (월간/연간 + 지난달 비교 6개월 추이 그래프)
+  function drawBarChart(canvasId, labels, expVals, incVals) {
+    const c = document.getElementById(canvasId);
+    if (!c) return;
+    const ctx = c.getContext('2d');
+    const W = c.width, H = c.height;
+    ctx.clearRect(0, 0, W, H);
+    const maxV = Math.max(10000, ...expVals, ...incVals);
+    const padL = 8, padR = 8, padT = 16, padB = 24;
+    const plotW = W - padL - padR, plotH = H - padT - padB;
+    const groupW = plotW / labels.length;
+    const barW = Math.max(4, Math.min(12, groupW * 0.28));
+
+    labels.forEach((lb, i) => {
+      const cx = padL + groupW * i + groupW / 2;
+      const ih = (incVals[i] / maxV) * plotH;
+      const eh = (expVals[i] / maxV) * plotH;
+      ctx.fillStyle = '#1F9E89';
+      ctx.fillRect(cx - barW - 1, padT + plotH - ih, barW, ih);
+      ctx.fillStyle = '#EF476F';
+      ctx.fillRect(cx + 1, padT + plotH - eh, barW, eh);
+      ctx.fillStyle = '#6B7280';
+      ctx.font = '600 10px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(lb, cx, H - 6);
+    });
+  }
+
   function renderStatsView(monthTxs) {
-    const expenses = monthTxs.filter(t => t.type === 'expense');
+    document.getElementById('statsAnnualCard').classList.toggle('hidden', statsPeriod !== 'year');
+    document.getElementById('statsTrendCard').classList.toggle('hidden', statsPeriod === 'year');
+
+    const tLabels = [], tExp = [], tInc = [];
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(viewYear, viewMonth - i, 1);
+      const ymStr = `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
+      const txs = transactions.filter(t => t.date.startsWith(ymStr) && (whoFilter === 'all' || t.who === whoFilter));
+      tLabels.push(`${d.getMonth() + 1}월`);
+      tExp.push(txs.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0));
+      tInc.push(txs.filter(t => t.type === 'income').reduce((s, t) => s + t.amount, 0));
+    }
+    const curMExp = tExp[5], prevMExp = tExp[4];
+    const diffExp = curMExp - prevMExp;
+    const momEl = document.getElementById('momCompareBox');
+    if (prevMExp === 0 && curMExp === 0) {
+      momEl.innerHTML = '지난달과 이번 달 지출이 아직 없어요.';
+    } else if (prevMExp === 0) {
+      momEl.innerHTML = `지난달 지출 0원 → 이번 달 <span class="exp num">${fmt(curMExp)}원</span>`;
+    } else {
+      const pct = Math.round((diffExp / prevMExp) * 100);
+      momEl.innerHTML = diffExp >= 0
+        ? `지난달보다 <span class="exp num">+${fmt(diffExp)}원 (${pct}% ▲)</span> 더 썼어요`
+        : `지난달보다 <span class="inc num">${fmt(Math.abs(diffExp))}원 (${Math.abs(pct)}% ▼)</span> 아꼈어요!`;
+    }
+    drawBarChart('trendChartCanvas', tLabels, tExp, tInc);
+
+    let targetTxs = monthTxs;
+    if (statsPeriod === 'year') {
+      const yStr = `${viewYear}-`;
+      targetTxs = transactions.filter(t => t.date.startsWith(yStr) && (whoFilter === 'all' || t.who === whoFilter));
+      document.getElementById('annualTitle').textContent = `${viewYear}년 연간 요약`;
+      document.getElementById('statsDonutTitle').textContent = `${viewYear}년 지출 비중`;
+      const yInc = targetTxs.filter(t => t.type === 'income').reduce((s, t) => s + t.amount, 0);
+      const yExp = targetTxs.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
+      const ySav = targetTxs.filter(t => t.type === 'savings').reduce((s, t) => s + t.amount, 0);
+      document.getElementById('annualSummaryBox').innerHTML = `
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center;">
+          <div style="padding:8px;background:var(--surface-2);border-radius:10px;"><div style="font-size:11px;color:var(--text-sub);">연 수입</div><strong class="inc num" style="font-size:13px;">+${fmt(yInc)}</strong></div>
+          <div style="padding:8px;background:var(--surface-2);border-radius:10px;"><div style="font-size:11px;color:var(--text-sub);">연 지출</div><strong class="exp num" style="font-size:13px;">-${fmt(yExp)}</strong></div>
+          <div style="padding:8px;background:var(--surface-2);border-radius:10px;"><div style="font-size:11px;color:var(--text-sub);">연 저축</div><strong class="sav-num num" style="font-size:13px;">${fmt(ySav)}</strong></div>
+        </div>`;
+      const yLabels = [], yExpArr = [], yIncArr = [];
+      for (let m = 1; m <= 12; m++) {
+        const mPrefix = `${viewYear}-${pad(m)}`;
+        const mTxs = targetTxs.filter(t => t.date.startsWith(mPrefix));
+        yLabels.push(`${m}월`);
+        yExpArr.push(mTxs.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0));
+        yIncArr.push(mTxs.filter(t => t.type === 'income').reduce((s, t) => s + t.amount, 0));
+      }
+      drawBarChart('annualChartCanvas', yLabels, yExpArr, yIncArr);
+    } else {
+      document.getElementById('statsDonutTitle').textContent = '카테고리별 지출';
+    }
+
+    const expenses = targetTxs.filter(t => t.type === 'expense');
     const totalExp = expenses.reduce((s, t) => s + t.amount, 0);
 
     const map = new Map();
@@ -2257,17 +2439,51 @@
       </div>`;
   }
 
-  // ==================== LOANS VIEW (대출 탭) ====================
+  // ==================== ASSETS VIEW (자산: 미래자산 대시보드 · 저축 · 대출) ====================
+  function renderAssetsView() {
+    document.getElementById('assetSavingsBox').classList.toggle('hidden', assetSub !== 'savings');
+    document.getElementById('assetLoansBox').classList.toggle('hidden', assetSub !== 'loans');
+    document.querySelectorAll('#assetSubSeg .sub-seg-btn').forEach(b => b.classList.toggle('active', b.dataset.asub === assetSub));
+
+    const totalSav = savings.reduce((s, sv) => s + (Number(sv.currentBal) || 0), 0);
+    const totalLoan = loans.reduce((s, l) => s + (Number(l.balance) || 0), 0);
+    const netWorth = totalSav - totalLoan;
+    const monthlySav = savings.reduce((s, sv) => s + (Number(sv.monthlyPay) || 0), 0);
+    const monthlyLoan = loans.reduce((s, l) => s + (Number(l.monthlyPay) || 0), 0);
+    const monthlyNet = monthlySav - monthlyLoan;
+
+    document.getElementById('netWorthVal').textContent = `${netWorth >= 0 ? '' : '-'}${fmt(Math.abs(netWorth))}원`;
+    document.getElementById('dashTotalSav').textContent = `${fmt(totalSav)}원`;
+    document.getElementById('dashTotalLoan').textContent = `${fmt(totalLoan)}원`;
+    document.getElementById('dashMonthlyNet').textContent = `${monthlyNet >= 0 ? '+' : ''}${fmt(monthlyNet)}원`;
+
+    const goal = Number(config.assetGoal) || 0;
+    const gBox = document.getElementById('assetGoalBox');
+    if (goal > 0) {
+      const pct = Math.max(0, Math.min(100, Math.round((netWorth / goal) * 100)));
+      const rem = Math.max(0, goal - netWorth);
+      const estText = (rem > 0 && monthlySav > 0) ? ` · 월 ${fmt(monthlySav)}원 저축 시 약 ${Math.ceil(rem / monthlySav)}개월 뒤 달성` : '';
+      gBox.innerHTML = `
+        <div style="display:flex;justify-content:space-between;font-size:11.5px;opacity:0.92;margin-bottom:4px;">
+          <span>목표 ${fmt(goal)}원 (${pct}%)</span>
+          <span>남은 금액 ${fmt(rem)}원</span>
+        </div>
+        <div style="height:8px;background:rgba(255,255,255,0.22);border-radius:999px;overflow:hidden;">
+          <div style="width:${pct}%;height:100%;background:#fff;border-radius:999px;"></div>
+        </div>
+        ${estText ? `<div style="font-size:11px;opacity:0.9;margin-top:4px;">✨${estText}</div>` : ''}`;
+    } else {
+      gBox.innerHTML = `<div style="font-size:11.5px;opacity:0.88;">우측 <strong>목표 설정</strong>을 눌러 집·결혼 등 목표 자금을 정해 보세요!</div>`;
+    }
+
+    renderSavingsView();
+    renderLoansView();
+  }
+
+  // ==================== LOANS VIEW (자산 탭 내 대출) ====================
   let editingLoanId = null;
   function renderLoansView() {
     const listEl = document.getElementById('loanList');
-    const totalBal = loans.reduce((s, l) => s + (Number(l.balance) || 0), 0);
-    const totalMonthly = loans.reduce((s, l) => s + (Number(l.monthlyPay) || 0), 0);
-    const avgRate = loans.length > 0 ? (loans.reduce((s, l) => s + (Number(l.rate) || 0), 0) / loans.length).toFixed(2) : '0';
-
-    document.getElementById('totalLoanBal').textContent = `${fmt(totalBal)}원`;
-    document.getElementById('monthlyLoanPay').textContent = `${fmt(totalMonthly)}원`;
-    document.getElementById('avgLoanRate').textContent = `${avgRate}%`;
 
     if (loans.length === 0) {
       listEl.innerHTML = `<div style="text-align:center;padding:28px 0;color:var(--text-muted);font-size:13px;">등록된 대출이 없어요.<br><strong>+ 대출 등록</strong> 버튼을 눌러 관리해 보세요!</div>`;
@@ -2484,15 +2700,10 @@
     }
   });
 
-  // ==================== SAVINGS VIEW (적금 탭) ====================
+  // ==================== SAVINGS VIEW (자산 탭 내 저축) ====================
   let editingSavId = null;
   function renderSavingsView() {
     const listEl = document.getElementById('savingsList');
-    const totalBal = savings.reduce((s, sv) => s + (Number(sv.currentBal) || 0), 0);
-    const totalMonthly = savings.reduce((s, sv) => s + (Number(sv.monthlyPay) || 0), 0);
-
-    document.getElementById('totalSavingsBal').textContent = `${fmt(totalBal)}원`;
-    document.getElementById('monthlySavingsPay').textContent = `${fmt(totalMonthly)}원`;
 
     if (savings.length === 0) {
       listEl.innerHTML = `<div style="text-align:center;padding:28px 0;color:var(--text-muted);font-size:13px;">등록된 적금/예금이 없어요.<br><strong>+ 적금 등록</strong> 버튼을 눌러 모으는 재미를 느껴보세요!</div>`;
@@ -2676,6 +2887,30 @@
         cardListEl.appendChild(row);
       });
     }
+
+    const recListEl = document.getElementById('recurringRulesList');
+    if (recListEl) {
+      if (!recurringRules.length) {
+        recListEl.innerHTML = '등록된 자동 반복 내역이 없어요. 입력창에서 🔁 반복 자동기입을 체크해 보세요!';
+      } else {
+        recListEl.innerHTML = '';
+        recurringRules.forEach((r, idx) => {
+          const catObj = getCat(r.type, r.cat);
+          const dur = r.totalMonths > 0 ? `${r.totalMonths}개월` : '매달 계속';
+          const row = document.createElement('div');
+          row.className = 'cat-edit-row';
+          row.style.justifyContent = 'space-between';
+          row.innerHTML = `<div style="flex:1;min-width:0;"><strong>${catObj.icon} ${r.title || catObj.name}</strong> <span class="num">${fmt(r.amount)}원</span> <span style="font-size:11px;color:var(--text-muted);">(${whoName(r.who)} · ${dur} · ${r.startDate.slice(8)}일)</span></div><button class="circle-btn" style="width:28px;height:28px;font-size:12px;color:var(--exp);flex-shrink:0;" title="반복 중지">✕</button>`;
+          row.querySelector('button').addEventListener('click', () => {
+            recurringRules.splice(idx, 1);
+            saveList(REC_KEY, recurringRules);
+            triggerRemoteSync();
+            renderSettingsView();
+          });
+          recListEl.appendChild(row);
+        });
+      }
+    }
   }
 
   // ==================== TRANSACTION MODAL ====================
@@ -2746,6 +2981,9 @@
     document.getElementById('txTitle').value = tx ? (tx.title || '') : '';
     document.getElementById('txMemo').value = tx ? (tx.memo || '') : '';
     document.getElementById('txRecurring').checked = tx ? !!tx.recurring : false;
+    document.getElementById('txRecurringBox').classList.add('hidden');
+    document.getElementById('txRecurringUnit').value = 'forever';
+    document.getElementById('txRecurringCount').classList.add('hidden');
     document.getElementById('txIsInstallment').checked = tx ? !!tx.installment : false;
     document.getElementById('txInstallmentBox').classList.toggle('hidden', !tx || !tx.installment);
     document.getElementById('txInstallmentMonths').value = tx && tx.installment ? tx.installment.totalMonths : '6';
@@ -2803,6 +3041,12 @@
   });
 
   // Modal event bindings
+  document.getElementById('txRecurring').addEventListener('change', (e) => {
+    document.getElementById('txRecurringBox').classList.toggle('hidden', !e.target.checked);
+  });
+  document.getElementById('txRecurringUnit').addEventListener('change', (e) => {
+    document.getElementById('txRecurringCount').classList.toggle('hidden', e.target.value === 'forever');
+  });
   document.getElementById('txIsInstallment').addEventListener('change', (e) => {
     document.getElementById('txInstallmentBox').classList.toggle('hidden', !e.target.checked);
     if (e.target.checked) updateTxInstPreview();
@@ -2921,6 +3165,21 @@
       saveList(INST_KEY, installments);
     }
 
+    // If recurring checked and new tx, register recurring rule for automatic future months
+    if (newTx.recurring && !editingId) {
+      const unit = document.getElementById('txRecurringUnit').value;
+      const cnt = Math.max(2, Number(document.getElementById('txRecurringCount').value) || 12);
+      const totalMonths = unit === 'forever' ? 0 : (unit === 'years' ? cnt * 12 : cnt);
+      recurringRules.push({
+        id: 'r_' + Date.now().toString(36),
+        who: newTx.who, type: newTx.type, amount: newTx.amount, cat: newTx.cat,
+        payer: newTx.payer, method: newTx.method, title: newTx.title, memo: newTx.memo,
+        startDate: dateVal, totalMonths
+      });
+      saveList(REC_KEY, recurringRules);
+      processRecurringRules();
+    }
+
     saveTx(newTx);
     selectedDate = dateVal;
     const [y, m] = dateVal.split('-').map(Number); viewYear = y; viewMonth = m - 1;
@@ -2962,19 +3221,41 @@
     document.querySelectorAll('#statsModeSeg .sub-seg-btn').forEach(x => x.classList.toggle('active', x === b));
     render();
   }));
+  document.querySelectorAll('#statsPeriodSeg .sub-seg-btn').forEach(b => b.addEventListener('click', () => {
+    statsPeriod = b.dataset.speriod;
+    document.querySelectorAll('#statsPeriodSeg .sub-seg-btn').forEach(x => x.classList.toggle('active', x === b));
+    render();
+  }));
+  document.querySelectorAll('#assetSubSeg .sub-seg-btn').forEach(b => b.addEventListener('click', () => {
+    assetSub = b.dataset.asub;
+    render();
+  }));
+  document.getElementById('editAssetGoalBtn').addEventListener('click', () => {
+    const val = prompt('목표 순자산을 원 단위로 입력해 주세요 (예: 100000000)', config.assetGoal || '');
+    if (val !== null) {
+      config.assetGoal = Number(val.replace(/[^0-9]/g, '')) || 0;
+      lastLocalSaveAt = Date.now();
+      saveConfig(config);
+      triggerRemoteSync();
+      render();
+    }
+  });
+  document.getElementById('openSettingsBtn').addEventListener('click', () => {
+    currentView = 'settings';
+    sessionStorage.setItem('view', 'settings');
+    render();
+  });
+  document.getElementById('backFromSettingsBtn').addEventListener('click', () => {
+    currentView = 'calendar';
+    sessionStorage.setItem('view', 'calendar');
+    render();
+  });
 
   // Top Bar buttons
   document.getElementById('prevMonthBtn').addEventListener('click', () => { viewMonth--; if (viewMonth < 0) { viewMonth = 11; viewYear--; } render(); });
   document.getElementById('nextMonthBtn').addEventListener('click', () => { viewMonth++; if (viewMonth > 11) { viewMonth = 0; viewYear++; } render(); });
   document.getElementById('todayBtn').addEventListener('click', () => { viewYear = today.getFullYear(); viewMonth = today.getMonth(); selectedDate = todayStr; showWholeMonth = false; render(); });
   document.getElementById('listModeBtn').addEventListener('click', () => { showWholeMonth = !showWholeMonth; render(); });
-  document.getElementById('syncManualBtn').addEventListener('click', async () => {
-    const btn = document.getElementById('syncManualBtn');
-    btn.style.transform = 'rotate(360deg)';
-    btn.style.transition = 'transform 0.5s';
-    await pullFromRemote(true);
-    setTimeout(() => { btn.style.transform = 'none'; btn.style.transition = 'none'; }, 550);
-  });
 
   // Search
   document.getElementById('searchToggleBtn').addEventListener('click', () => {
