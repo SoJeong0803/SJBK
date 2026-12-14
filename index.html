@@ -1099,7 +1099,10 @@
     </div>
 
     <!-- Calculator Display -->
-    <div class="calc-screen">
+    <div class="calc-screen" id="calcScreenBox" style="position:relative;cursor:pointer;" title="탭하면 초기화">
+      <div style="position:absolute;left:10px;top:10px;">
+        <button type="button" id="calcClearScreenBtn" style="border:none;background:#FEE2E2;color:#DC2626;font-size:11px;font-weight:800;padding:3px 8px;border-radius:6px;cursor:pointer;">C 전체지우기</button>
+      </div>
       <div class="calc-expr" id="calcExpr">0</div>
       <div class="calc-val num" id="calcDisplay">0원</div>
     </div>
@@ -1138,12 +1141,30 @@
       </div>
     </div>
 
-    <!-- Calculator Keypad (Weple Style) -->
+    <!-- Calculator Keypad (Weple Style with C and Backspace) -->
     <div class="calc-grid" id="calcPad">
-      <button class="calc-key" data-k="1">1</button><button class="calc-key" data-k="2">2</button><button class="calc-key" data-k="3">3</button><button class="calc-key op" data-k="/">÷</button>
-      <button class="calc-key" data-k="4">4</button><button class="calc-key" data-k="5">5</button><button class="calc-key" data-k="6">6</button><button class="calc-key op" data-k="*">×</button>
-      <button class="calc-key" data-k="7">7</button><button class="calc-key" data-k="8">8</button><button class="calc-key" data-k="9">9</button><button class="calc-key op" data-k="-">−</button>
-      <button class="calc-key" data-k="00">00</button><button class="calc-key" data-k="0">0</button><button class="calc-key" data-k="back">⌫</button><button class="calc-key op" data-k="+">+</button>
+      <button class="calc-key op" data-k="clear" style="color:#DC2626;font-weight:800;background:#FEE2E2;">C</button>
+      <button class="calc-key op" data-k="back" style="font-weight:800;">⌫</button>
+      <button class="calc-key op" data-k="/">÷</button>
+      <button class="calc-key op" data-k="*">×</button>
+
+      <button class="calc-key" data-k="7">7</button>
+      <button class="calc-key" data-k="8">8</button>
+      <button class="calc-key" data-k="9">9</button>
+      <button class="calc-key op" data-k="-">−</button>
+
+      <button class="calc-key" data-k="4">4</button>
+      <button class="calc-key" data-k="5">5</button>
+      <button class="calc-key" data-k="6">6</button>
+      <button class="calc-key op" data-k="+">+</button>
+
+      <button class="calc-key" data-k="1">1</button>
+      <button class="calc-key" data-k="2">2</button>
+      <button class="calc-key" data-k="3">3</button>
+      <button class="calc-key" data-k="00">00</button>
+
+      <button class="calc-key" data-k="0" style="grid-column: span 2;">0</button>
+      <button class="calc-key op" data-k="back" style="grid-column: span 2;font-size:15px;font-weight:700;">지우기 ⌫</button>
     </div>
 
     <div style="display:flex;gap:8px;">
@@ -2417,7 +2438,9 @@
     const btn = e.target.closest('.calc-key');
     if (!btn) return;
     const k = btn.dataset.k;
-    if (k === 'back') {
+    if (k === 'clear') {
+      calcExpr = '0';
+    } else if (k === 'back') {
       calcExpr = calcExpr.length > 1 ? calcExpr.slice(0, -1) : '0';
     } else if ('+-*/'.includes(k)) {
       if ('+-*/'.includes(calcExpr.slice(-1))) calcExpr = calcExpr.slice(0, -1) + k;
@@ -2426,6 +2449,11 @@
       if (calcExpr === '0') calcExpr = (k === '00' ? '0' : k);
       else calcExpr += k;
     }
+    updateCalcDisplay();
+  });
+  document.getElementById('calcClearScreenBtn').addEventListener('click', (e) => {
+    e.stopPropagation();
+    calcExpr = '0';
     updateCalcDisplay();
   });
 
