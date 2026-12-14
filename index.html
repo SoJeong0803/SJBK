@@ -464,6 +464,7 @@
     .who-tag-me { background: var(--exp-soft); color: var(--color-me); }
     .who-tag-you { background: rgba(59, 130, 246, 0.12); color: var(--color-you); }
     .who-tag-us { background: var(--primary-soft); color: var(--color-us); }
+    .sav-num { color: #10B981; font-weight: 800; }
     .tag-install { background: #FEF3C7; color: #D97706; font-size: 9.5px; padding: 1px 5px; border-radius: 4px; font-weight: 700; }
     .tx-amt { font-size: 14.5px; font-weight: 800; white-space: nowrap; margin-left: 8px; }
 
@@ -746,6 +747,11 @@
       background: #1F9E89;
       color: #fff;
       box-shadow: 0 2px 6px rgba(31, 158, 137, 0.3);
+    }
+    #txModal #txTypeSelect .sub-seg-btn.active[data-type="savings"] {
+      background: #10B981;
+      color: #fff;
+      box-shadow: 0 2px 6px rgba(16, 185, 129, 0.3);
     }
     #txModal #txTypeSelect .sub-seg-btn.active[data-type="transfer"] {
       background: #3B82F6;
@@ -1248,6 +1254,7 @@
       <div class="sub-seg" id="txTypeSelect">
         <button class="sub-seg-btn active" data-type="expense">지출</button>
         <button class="sub-seg-btn" data-type="income">수입</button>
+        <button class="sub-seg-btn" data-type="savings">저축</button>
         <button class="sub-seg-btn" data-type="transfer">이체</button>
       </div>
       <div class="who-pills" id="txWhoSelect">
@@ -1470,16 +1477,28 @@
   </div>
 </div>
 
-<!-- ==================== Savings Modal (적금 등록/수정) ==================== -->
+<!-- ==================== Savings Modal (적금·예금·청약·파킹통장 등록/수정) ==================== -->
 <div class="modal-backdrop" id="savModal">
   <div class="sheet">
     <div class="sheet-topbar">
-      <span style="font-size:16px;font-weight:800;">적금 · 예금 등록 · 수정</span>
+      <span style="font-size:16px;font-weight:800;">저축 · 청약 · 파킹통장 등록</span>
       <button class="circle-btn" id="closeSavModal">✕</button>
     </div>
-    <div class="form-row">
-      <label class="form-label">적금 / 계좌명</label>
-      <input type="text" class="form-input" id="savName" placeholder="예: 청년도약계좌, 주택청약, 결혼자금적금">
+    <div class="form-row form-row-2">
+      <div>
+        <label class="form-label">종류</label>
+        <select class="form-input" id="savKind" style="height:42px;">
+          <option value="청약">🏠 주택청약</option>
+          <option value="적금">🐷 적금</option>
+          <option value="예금">🏦 정기예금</option>
+          <option value="파킹통장">🅿️ 파킹통장/CMA</option>
+          <option value="투자">📈 주식/펀드</option>
+        </select>
+      </div>
+      <div>
+        <label class="form-label">계좌/통장 별칭</label>
+        <input type="text" class="form-input" id="savName" placeholder="예: 토스 파킹, 청약종합">
+      </div>
     </div>
     <div class="form-row form-row-2">
       <div>
@@ -1568,6 +1587,14 @@
     { id: 'invest', name: '이자/배당', icon: '📈' },
     { id: 'etc_inc', name: '기타수입', icon: '💎' }
   ];
+  const DEFAULT_SAVINGS_CATS = [
+    { id: 'sav_sub', name: '주택청약', icon: '🏠' },
+    { id: 'sav_ins', name: '적금', icon: '🐷' },
+    { id: 'sav_dep', name: '예금', icon: '🏦' },
+    { id: 'sav_park', name: '파킹통장', icon: '🅿️' },
+    { id: 'sav_inv', name: '주식/투자', icon: '📈' },
+    { id: 'sav_etc', name: '기타저축', icon: '💰' }
+  ];
   const CHART_COLORS = ['#1F9E89', '#EF476F', '#3B82F6', '#F59E0B', '#8B5CF6', '#EC4899', '#14B8A6', '#64748B', '#F97316', '#06B6D4'];
 
   const TX_PREFIX = 'tx:';
@@ -1597,6 +1624,7 @@
           budget: Number(p.budget) || 0,
           expenseCats: Array.isArray(p.expenseCats) && p.expenseCats.length ? p.expenseCats : cloneCats(DEFAULT_EXPENSE_CATS),
           incomeCats: Array.isArray(p.incomeCats) && p.incomeCats.length ? p.incomeCats : cloneCats(DEFAULT_INCOME_CATS),
+          savingsCats: Array.isArray(p.savingsCats) && p.savingsCats.length ? p.savingsCats : cloneCats(DEFAULT_SAVINGS_CATS),
           cards: Array.isArray(p.cards) && p.cards.length ? p.cards : DEFAULT_CARDS.map(c => ({...c}))
         };
       }
@@ -1605,6 +1633,7 @@
       me: '소정히메', you: '범구', us: '오빠랑나', budget: 0,
       expenseCats: cloneCats(DEFAULT_EXPENSE_CATS),
       incomeCats: cloneCats(DEFAULT_INCOME_CATS),
+      savingsCats: cloneCats(DEFAULT_SAVINGS_CATS),
       cards: DEFAULT_CARDS.map(c => ({...c}))
     };
   }
@@ -1671,7 +1700,11 @@
   let statsMode = 'category';
   let searchQuery = '';
 
-  function getCats(type) { return type === 'income' ? config.incomeCats : config.expenseCats; }
+  function getCats(type) {
+    if (type === 'income') return config.incomeCats;
+    if (type === 'savings') return config.savingsCats || DEFAULT_SAVINGS_CATS;
+    return config.expenseCats;
+  }
   function getCat(type, id) {
     const pool = getCats(type);
     return pool.find(c => c.id === id) || pool[0] || { id: 'etc', name: '기타', icon: '📌' };
@@ -2020,7 +2053,7 @@
             ${showWholeMonth || searchQuery ? `<span>${t.date.slice(5)}</span>` : ''}
           </div>
         </div>
-        <div class="tx-amt ${t.type === 'income' ? 'inc' : 'exp'} num">${t.type === 'income' ? '+' : '-'}${fmt(t.amount)}원</div>`;
+        <div class="tx-amt ${t.type === 'income' ? 'inc' : t.type === 'savings' ? 'sav-num' : 'exp'} num">${t.type === 'income' ? '+' : t.type === 'savings' ? '저축 ' : '-'}${fmt(t.amount)}원</div>`;
       item.addEventListener('click', () => openTxModal(t));
       listEl.appendChild(item);
     });
@@ -2473,9 +2506,10 @@
       const target = Number(sv.targetAmount) || 0;
       const pct = target > 0 ? Math.min(100, Math.round((cur / target) * 100)) : 0;
 
+      const badgeColor = sv.kind === '파킹통장' ? '#3B82F6' : sv.kind === '청약' ? '#F59E0B' : '#10B981';
       card.innerHTML = `
         <div class="mgmt-head">
-          <div class="mgmt-title">🐷 ${sv.name} <span class="mgmt-badge badge-sav">${sv.bank || '은행'}</span></div>
+          <div class="mgmt-title">${sv.kind === '파킹통장' ? '🅿️' : sv.kind === '청약' ? '🏠' : '🐷'} ${sv.name} <span class="mgmt-badge" style="background:${badgeColor}22;color:${badgeColor};">${sv.kind || '적금'} · ${sv.bank || '은행'}</span></div>
           <span style="font-size:12px;font-weight:700;color:var(--primary);">${sv.rate ? sv.rate + '%' : ''}</span>
         </div>
         <div class="mgmt-meta-grid">
@@ -2494,6 +2528,7 @@
 
   function openSavModal(sv = null) {
     editingSavId = sv ? sv.id : null;
+    document.getElementById('savKind').value = sv && sv.kind ? sv.kind : '적금';
     document.getElementById('savName').value = sv ? sv.name : '';
     document.getElementById('savBank').value = sv ? sv.bank : '';
     document.getElementById('savWho').value = sv ? sv.who : myDeviceIdentity;
@@ -2514,6 +2549,7 @@
     if (!name) return;
     const savObj = {
       id: editingSavId || 'sav_' + Date.now(),
+      kind: document.getElementById('savKind').value || '적금',
       name,
       bank: document.getElementById('savBank').value.trim(),
       who: document.getElementById('savWho').value,
