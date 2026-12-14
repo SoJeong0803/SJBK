@@ -828,11 +828,6 @@
       </div>
     </div>
   </div>
-  <div id="creditNextMonthBanner" class="hidden" style="background:#FFFBEB;border:1px solid #FDE68A;border-radius:12px;padding:8px 12px;margin-bottom:12px;font-size:12px;color:#92400E;display:flex;justify-content:space-between;align-items:center;">
-    <span>💳 이번 달 신용카드 사용 (다음 달 결제 예정)</span>
-    <strong class="num" id="creditNextMonthTotal">0원</strong>
-  </div>
-
   <!-- Summary Card -->
   <div class="card" style="padding: 12px 14px;">
     <div class="summary-grid">
@@ -1671,15 +1666,6 @@
     document.getElementById('walletIncUs').textContent = `+${fmt(usW.inc)}`;
     document.getElementById('walletExpUs').textContent = `-${fmt(usW.exp)}`;
     document.getElementById('walletBalUs').textContent = `${usW.net >= 0 ? '+' : ''}${fmt(usW.net)}원`;
-
-    const totalNextCard = meW.creditExp + youW.creditExp + usW.creditExp;
-    const banner = document.getElementById('creditNextMonthBanner');
-    if (totalNextCard > 0) {
-      banner.classList.remove('hidden');
-      document.getElementById('creditNextMonthTotal').textContent = `${fmt(totalNextCard)}원`;
-    } else {
-      banner.classList.add('hidden');
-    }
   }
 
   // Calendar View
