@@ -1131,9 +1131,12 @@
       <button class="chip-btn" data-method="네이버페이">네이버페이</button>
     </div>
 
-    <!-- Memo & Options (할부 개월 수 숫자 자유 입력!) -->
+    <!-- Title(내역) & Memo(메모) separated like Weple -->
     <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;">
-      <input type="text" class="form-input" id="txMemo" placeholder="+ 메모 입력 (예: 이마트 장보기, 용돈 송금)">
+      <div class="form-row-2">
+        <input type="text" class="form-input" id="txTitle" placeholder="내역 (예: 삿포로, 스타벅스)">
+        <input type="text" class="form-input" id="txMemo" placeholder="메모 (예: 이치방쿠지)">
+      </div>
       <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
         <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;cursor:pointer;">
           <input type="checkbox" id="txRecurring" style="accent-color:var(--primary);width:16px;height:16px;"> 🔁 매달 반복
@@ -1806,7 +1809,7 @@
     if (searchQuery) {
       listTxs = transactions.filter(t => {
         const c = getCat(t.type, t.cat);
-        return (t.memo || '').toLowerCase().includes(searchQuery) || (t.method || '').toLowerCase().includes(searchQuery) || (c.name || '').toLowerCase().includes(searchQuery);
+        return (t.title || '').toLowerCase().includes(searchQuery) || (t.memo || '').toLowerCase().includes(searchQuery) || (t.method || '').toLowerCase().includes(searchQuery) || (c.name || '').toLowerCase().includes(searchQuery);
       });
       document.getElementById('listTitle').textContent = `'${searchQuery}' 검색 (${listTxs.length}건)`;
     } else if (showWholeMonth) {
@@ -1828,14 +1831,16 @@
       item.className = 'tx-item';
       let instBadge = t.installment ? `<span class="tag-install">${t.installment.totalMonths}개월할부</span>` : '';
       let creditBadge = (t.type === 'expense' && isCreditMethod(t.method)) ? `<span style="background:#FEF3C7;color:#92400E;font-size:9.5px;padding:1px 5px;border-radius:4px;font-weight:700;">익월청구</span>` : '';
+      const displayTitle = t.title ? `${t.title} <span style="font-size:11.5px;font-weight:500;color:var(--text-sub);">· ${c.name}</span>` : c.name;
       item.innerHTML = `
         <div class="tx-icon-badge">${c.icon}</div>
         <div class="tx-info">
-          <div class="tx-title">${c.name}${t.memo ? ' · ' + t.memo : ''}${t.recurring ? ' 🔁' : ''}</div>
+          <div class="tx-title">${displayTitle}${t.recurring ? ' 🔁' : ''}</div>
           <div class="tx-sub">
             <span class="who-tag who-tag-${t.who}">${whoName(t.who)}</span>
             ${instBadge}${creditBadge}
             ${t.method ? `<span>${t.method}</span>` : ''}
+            ${t.memo ? `<span style="color:var(--text-muted);">· ${t.memo}</span>` : ''}
             ${showWholeMonth || searchQuery ? `<span>${t.date.slice(5)}</span>` : ''}
           </div>
         </div>
@@ -2429,6 +2434,7 @@
     calcExpr = tx ? String(tx.amount) : '0';
 
     document.getElementById('txDate').value = tx ? tx.date : selectedDate;
+    document.getElementById('txTitle').value = tx ? (tx.title || '') : '';
     document.getElementById('txMemo').value = tx ? (tx.memo || '') : '';
     document.getElementById('txRecurring').checked = tx ? !!tx.recurring : false;
     document.getElementById('txIsInstallment').checked = tx ? !!tx.installment : false;
@@ -2577,6 +2583,7 @@
       who: formWho, type: formType, amount, cat: formCat,
       payer: (formWho === 'us' && formType === 'expense') ? formPayer : 'shared',
       date: dateVal, method: formMethod,
+      title: document.getElementById('txTitle').value.trim(),
       memo: document.getElementById('txMemo').value.trim(),
       recurring: document.getElementById('txRecurring').checked,
       installment: isInst ? { totalMonths: instMonths, totalAmount: amount } : null,
@@ -2588,7 +2595,7 @@
       const catObj = getCat(formType, formCat);
       installments.push({
         id: 'inst_' + Date.now(),
-        name: newTx.memo || catObj.name,
+        name: newTx.title || newTx.memo || catObj.name,
         who: formWho,
         totalMonths: instMonths,
         totalAmount: amount,
