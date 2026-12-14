@@ -566,6 +566,11 @@
   <div id="viewSettings" class="hidden">
     <div class="card">
       <div class="card-head"><span class="card-title">사용자 이름 & 월 예산</span></div>
+      <span class="sec-label">이 폰 주인 (내 폰에서 + 누를 때 기본 선택)</span>
+      <div class="who-row" id="myIdentitySelect" style="margin-bottom:12px;">
+        <button class="who-sel-btn active" data-id="me"><span class="label-me">나</span></button>
+        <button class="who-sel-btn" data-id="you"><span class="label-you">너</span></button>
+      </div>
       <span class="sec-label">'나' 이름</span>
       <input type="text" class="set-input" id="setMeName" maxlength="10" placeholder="나">
       <span class="sec-label">'너' 이름</span>
@@ -812,6 +817,7 @@
   let selectedDate = todayStr;
   let currentView = sessionStorage.getItem('view') || 'calendar';
   let whoFilter = sessionStorage.getItem('whoFilter') || 'all';
+  let myDeviceIdentity = localStorage.getItem('device:myIdentity') || 'me';
   let calPeriod = 'month';
   let showWholeMonth = false;
   let statsMode = 'category';
@@ -1114,6 +1120,7 @@
   let editCatType = 'expense';
   let lastFocusedEmoji = document.getElementById('newCatEmoji');
   function renderSettingsView() {
+    document.querySelectorAll('#myIdentitySelect .who-sel-btn').forEach(b => b.classList.toggle('active', b.dataset.id === myDeviceIdentity));
     document.getElementById('setMeName').value = config.me;
     document.getElementById('setYouName').value = config.you;
     document.getElementById('setUsName').value = config.us;
@@ -1171,7 +1178,7 @@
   function openTxModal(tx = null) {
     editingId = tx ? tx.id : null;
     formType = tx ? tx.type : 'expense';
-    formWho = tx ? tx.who : (whoFilter === 'all' ? 'me' : whoFilter);
+    formWho = tx ? tx.who : (whoFilter === 'all' ? myDeviceIdentity : whoFilter);
     formCat = tx ? tx.cat : getCats(formType)[0].id;
     formPayer = tx ? (tx.payer || 'shared') : 'shared';
     formMethod = tx ? (tx.method || '신용카드') : '신용카드';
@@ -1300,6 +1307,12 @@
   document.getElementById('deleteTxBtn').addEventListener('click', () => {
     if (editingId) { removeTx(editingId); document.getElementById('txModal').classList.remove('open'); render(); }
   });
+
+  document.querySelectorAll('#myIdentitySelect .who-sel-btn').forEach(b => b.addEventListener('click', () => {
+    myDeviceIdentity = b.dataset.id;
+    localStorage.setItem('device:myIdentity', myDeviceIdentity);
+    document.querySelectorAll('#myIdentitySelect .who-sel-btn').forEach(x => x.classList.toggle('active', x === b));
+  }));
 
   document.getElementById('saveSettingsBtn').addEventListener('click', () => {
     config.me = document.getElementById('setMeName').value.trim() || '나';
