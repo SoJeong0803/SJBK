@@ -1,0 +1,2605 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="theme-color" content="#F4F6F8" />
+  <meta name="apple-mobile-web-app-title" content="Calendar" />
+  <link rel="apple-touch-icon" sizes="512x512" href="icon.png" />
+  <link rel="icon" type="image/png" href="icon.png" />
+  <title>Calendar</title>
+  <style>
+    :root {
+      --bg: #F4F6F8;
+      --surface: #FFFFFF;
+      --surface-2: #EEF1F4;
+      --text: #181A1F;
+      --text-2: #6B7280;
+      --text-3: #9CA3AF;
+      --border: #E5E7EB;
+      --shadow: 0 1px 6px rgba(0, 0, 0, 0.04);
+      --radius: 14px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #111216;
+        --surface: #1A1C22;
+        --surface-2: #242730;
+        --text: #F3F4F6;
+        --text-2: #9CA3AF;
+        --text-3: #6B7280;
+        --border: #2C303A;
+        --shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', sans-serif;
+      -webkit-font-smoothing: antialiased;
+      overscroll-behavior-y: contain;
+    }
+
+    .ptr-bar {
+      height: 0;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-2);
+      transition: height 0.18s ease;
+    }
+
+    .app {
+      max-width: 760px;
+      margin: 0 auto;
+      min-height: 100dvh;
+      padding: calc(8px + env(safe-area-inset-top)) 10px calc(80px + env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    /* Top Header */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .owner-seg {
+      display: inline-flex;
+      background: var(--surface-2);
+      padding: 3px;
+      border-radius: 10px;
+      gap: 2px;
+      min-width: 0;
+      flex-shrink: 1;
+    }
+    .owner-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-2);
+      font-size: clamp(11.5px, 3.2vw, 13px);
+      font-weight: 600;
+      padding: 6px clamp(8px, 2.8vw, 13px);
+      border-radius: 8px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .owner-btn.active {
+      background: var(--surface);
+      color: var(--text);
+      font-weight: 700;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .icon-pill-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      height: 31px;
+      padding: 0 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .icon-circle-btn {
+      width: 31px;
+      height: 31px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    /* Sub-scope bar */
+    .sub-seg {
+      display: none;
+      align-items: center;
+      gap: 5px;
+      padding: 0 2px;
+    }
+    .sub-seg.open { display: flex; }
+    .sub-pill {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-2);
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .sub-pill.active {
+      background: var(--text);
+      color: var(--surface);
+      border-color: var(--text);
+    }
+
+    /* Compact Card */
+    .card {
+      background: var(--surface);
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      padding: 10px;
+      min-width: 0;
+    }
+
+    /* Calendar Toolbar */
+    .cal-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
+    .cal-nav-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .nav-title {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+      min-width: 68px;
+      text-align: center;
+    }
+    .nav-arrow {
+      width: 26px;
+      height: 26px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 13px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .today-btn {
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text-2);
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 4px 9px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    /* Stacked Calendar */
+    .weekdays {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      text-align: center;
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--text-3);
+      padding-bottom: 4px;
+      border-bottom: 1px solid var(--border);
+    }
+    .weekdays span:first-child { color: #EF4444; }
+    .weekdays span:last-child { color: #3B82F6; }
+
+    .cal-weeks {
+      display: flex;
+      flex-direction: column;
+      touch-action: pan-y;
+    }
+    .cal-week-row {
+      position: relative;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 3px;
+      min-height: clamp(84px, 12.2dvh, 120px);
+      transition: min-height 0.18s ease;
+    }
+    .cal-week-row:last-child { border-bottom: none; }
+    .cal-expanded .cal-week-row {
+      min-height: clamp(110px, 15.5dvh, 150px);
+    }
+
+    .cal-day-bg {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      z-index: 1;
+    }
+    .cal-day-cell {
+      padding: 3px 1px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      cursor: pointer;
+      border-radius: 6px;
+      min-width: 0;
+    }
+    .cal-day-cell.selected {
+      background: rgba(16, 185, 129, 0.08);
+      outline: 1.5px solid var(--text);
+      outline-offset: -1.5px;
+    }
+    .cal-day-cell.other-month .cal-num { opacity: 0.3; }
+
+    .cal-num {
+      width: 22px;
+      height: 22px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12.5px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+    .cal-day-cell.sunday .cal-num,
+    .cal-day-cell.holiday .cal-num {
+      color: #EF4444;
+    }
+    .cal-day-cell.saturday:not(.holiday) .cal-num {
+      color: #3B82F6;
+    }
+    .cal-day-cell.today .cal-num {
+      background: #EF4444;
+      color: #FFFFFF !important;
+      font-weight: 700;
+    }
+    .cal-hol-name {
+      font-size: 8.5px;
+      font-weight: 600;
+      color: #EF4444;
+      line-height: 1.1;
+      max-width: 100%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: 1px;
+    }
+
+    .cal-stack-layer {
+      position: relative;
+      z-index: 2;
+      margin-top: 34px;
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      grid-auto-rows: 16px;
+      gap: 2px;
+      pointer-events: none;
+      padding: 0 1px;
+    }
+
+    .stack-bar {
+      pointer-events: auto;
+      height: 15px;
+      line-height: 15px;
+      font-size: 10px;
+      font-weight: 600;
+      padding: 0 4px;
+      border-radius: 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      cursor: pointer;
+    }
+    .stack-bar.done {
+      opacity: 0.45;
+      text-decoration: line-through;
+    }
+    .stack-more {
+      font-size: 9px;
+      font-weight: 700;
+      color: var(--text-3);
+      text-align: center;
+      line-height: 14px;
+      pointer-events: none;
+    }
+
+    .cal-resize-handle {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 6px 0 2px;
+      cursor: grab;
+      touch-action: none;
+    }
+    .cal-resize-pill {
+      width: 36px;
+      height: 4px;
+      border-radius: 999px;
+      background: var(--border);
+    }
+
+    /* Quick Template Bar */
+    .tpl-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      padding: 2px 0 8px;
+      scrollbar-width: none;
+    }
+    .tpl-bar::-webkit-scrollbar { display: none; }
+    .tpl-chip {
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tpl-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+    }
+
+    .place-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      margin-top: 4px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: #E8F8EE;
+      color: #03C75A;
+      font-size: 11.5px;
+      font-weight: 700;
+      text-decoration: none;
+    }
+
+    /* Section Head */
+    .sec-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+    .sec-title {
+      font-size: 13.5px;
+      font-weight: 700;
+    }
+    .sec-sub {
+      font-size: 11.5px;
+      color: var(--text-2);
+    }
+
+    /* Event Checklist */
+    .ev-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .ev-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: var(--surface-2);
+      cursor: pointer;
+    }
+    .ev-item.done { opacity: 0.5; }
+    .ev-item.done .ev-title { text-decoration: line-through; }
+
+    .ev-check {
+      width: 19px;
+      height: 19px;
+      border-radius: 5px;
+      border: 2px solid var(--border);
+      background: var(--surface);
+      flex-shrink: 0;
+      margin-top: 1px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .ev-body { flex: 1; min-width: 0; }
+    .ev-top {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+    .ev-badge {
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 1.5px 6px;
+      border-radius: 999px;
+    }
+    .ev-time {
+      font-size: 11px;
+      color: var(--text-2);
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .ev-title {
+      font-size: 13.5px;
+      font-weight: 600;
+      margin-top: 2px;
+      word-break: break-word;
+    }
+    .ev-memo {
+      font-size: 11.5px;
+      color: var(--text-2);
+      margin-top: 2px;
+      line-height: 1.35;
+    }
+    .ev-alarm-note {
+      font-size: 11px;
+      color: #D97706;
+      font-weight: 600;
+      margin-top: 2px;
+    }
+
+    .empty-box {
+      text-align: center;
+      padding: 12px 8px;
+      color: var(--text-3);
+      font-size: 12.5px;
+    }
+
+    /* Memo Section */
+    .memo-input-row {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+    .memo-input {
+      flex: 1;
+      min-width: 0;
+      height: 36px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      padding: 0 10px;
+      font-size: 13.5px;
+      outline: none;
+    }
+    .memo-add-btn {
+      height: 36px;
+      padding: 0 12px;
+      border-radius: 9px;
+      border: none;
+      background: var(--text);
+      color: var(--surface);
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .memo-card {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: var(--surface-2);
+      margin-bottom: 6px;
+    }
+    .memo-card:last-child { margin-bottom: 0; }
+    .memo-card.done { opacity: 0.5; }
+    .memo-card.done .memo-text { text-decoration: line-through; }
+    .memo-text {
+      flex: 1;
+      font-size: 13px;
+      line-height: 1.4;
+      word-break: break-word;
+    }
+    .memo-meta {
+      font-size: 10.5px;
+      color: var(--text-3);
+      margin-top: 2px;
+    }
+    .memo-del {
+      border: none;
+      background: transparent;
+      color: var(--text-3);
+      font-size: 13px;
+      cursor: pointer;
+      padding: 2px 4px;
+    }
+
+    /* FAB */
+    .fab {
+      position: fixed;
+      right: max(16px, calc(50% - 364px));
+      bottom: calc(16px + env(safe-area-inset-bottom));
+      width: 50px;
+      height: 50px;
+      border-radius: 999px;
+      border: none;
+      background: var(--text);
+      color: var(--surface);
+      font-size: 24px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 30;
+    }
+
+    /* Fullscreen Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.45);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .sheet-full {
+      width: 100%;
+      max-width: 600px;
+      height: 100dvh;
+      background: var(--surface);
+      padding: calc(10px + env(safe-area-inset-top)) 14px calc(18px + env(safe-area-inset-bottom));
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .sheet {
+      width: 100%;
+      max-width: 600px;
+      background: var(--surface);
+      border-radius: 20px 20px 0 0;
+      padding: 14px 16px calc(22px + env(safe-area-inset-bottom));
+      max-height: 90dvh;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .sheet-top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 4px;
+    }
+    .sheet-title {
+      font-size: 16px;
+      font-weight: 700;
+    }
+    .sheet-close {
+      border: none;
+      background: var(--surface-2);
+      color: var(--text);
+      width: 30px;
+      height: 30px;
+      border-radius: 999px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .sheet-save-top {
+      border: none;
+      background: var(--text);
+      color: var(--surface);
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .seg-pills {
+      display: flex;
+      gap: 5px;
+      flex-wrap: nowrap;
+      width: 100%;
+    }
+    .pill-opt {
+      flex: 1;
+      min-width: 0;
+      padding: 7px 2px;
+      border-radius: 9px;
+      border: 1.5px solid var(--border);
+      background: var(--surface);
+      color: var(--text-2);
+      font-size: clamp(11px, 3vw, 12.5px);
+      font-weight: 600;
+      cursor: pointer;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .pill-opt.active {
+      border-color: var(--text);
+      background: var(--text);
+      color: var(--surface);
+    }
+
+    /* Color Palette */
+    .color-group-label {
+      font-size: 10.5px;
+      color: var(--text-3);
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+    .color-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .color-dot {
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      border: 1.5px solid rgba(0,0,0,0.08);
+      cursor: pointer;
+      transition: transform 0.12s;
+      padding: 0;
+    }
+    .color-dot.active {
+      transform: scale(1.15);
+      outline: 2px solid var(--text);
+      outline-offset: 2px;
+    }
+    .color-picker-wrap {
+      position: relative;
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      border: 1.5px dashed var(--text-2);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      overflow: hidden;
+      cursor: pointer;
+    }
+    .color-picker-wrap input[type="color"] {
+      position: absolute;
+      inset: -6px;
+      width: 40px;
+      height: 40px;
+      opacity: 0;
+      cursor: pointer;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+    .field label {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-2);
+    }
+    .field input, .field textarea, .field select {
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      display: block;
+      box-sizing: border-box;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      padding: 8px 10px;
+      font-size: 14px;
+      font-family: inherit;
+      outline: none;
+    }
+    .time-picker-row {
+      display: grid;
+      grid-template-columns: 1.1fr 1fr 1fr;
+      gap: 5px;
+      width: 100%;
+    }
+    .time-picker-row select {
+      padding: 8px 4px;
+      font-size: 13px;
+      text-align: center;
+    }
+    .field textarea {
+      resize: none;
+      min-height: 52px;
+    }
+    .row-2 {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 8px;
+      width: 100%;
+    }
+    .row-2 > * {
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    .toggle-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 10px;
+      height: 38px;
+      border-radius: 10px;
+      background: var(--surface-2);
+    }
+    .btn-danger {
+      height: 42px;
+      width: 100%;
+      border-radius: 10px;
+      border: 1px solid #FCA5A5;
+      background: transparent;
+      color: #EF4444;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* Widget Preview */
+    .widget-tabs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+      background: var(--surface-2);
+      padding: 3px;
+      border-radius: 10px;
+    }
+    .widget-tab {
+      border: none;
+      background: transparent;
+      color: var(--text-2);
+      padding: 7px 2px;
+      border-radius: 7px;
+      font-size: clamp(10.5px, 2.9vw, 12px);
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .widget-tab.active {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+    }
+
+    .ios-wallpaper {
+      background: linear-gradient(135deg, #273043 0%, #3E4C63 50%, #2C3545 100%);
+      border-radius: 18px;
+      padding: 16px 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+    .ios-widget {
+      background: rgba(255, 255, 255, 0.96);
+      color: #181A1F;
+      border-radius: 20px;
+      padding: 12px;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.24);
+    }
+    .ios-widget.small {
+      width: 168px;
+      min-height: 168px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .ios-widget.medium {
+      width: 100%;
+      max-width: 340px;
+      min-height: 164px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .ios-widget.large {
+      width: 100%;
+      max-width: 340px;
+      min-height: 318px;
+      display: flex;
+      flex-direction: column;
+    }
+    .w-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .w-date {
+      font-size: 13px;
+      font-weight: 700;
+      color: #EF4444;
+    }
+    .w-sub {
+      font-size: 10px;
+      color: #6B7280;
+      font-weight: 700;
+    }
+    .w-check-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 4px 6px;
+      border-radius: 7px;
+      margin-bottom: 4px;
+      background: #F3F4F6;
+    }
+    .w-box {
+      width: 13px;
+      height: 13px;
+      border-radius: 4px;
+      border: 1.5px solid #9CA3AF;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 9px;
+      color: #FFF;
+      flex-shrink: 0;
+    }
+    .w-caption {
+      color: rgba(255, 255, 255, 0.85);
+      font-size: 11.5px;
+      text-align: center;
+      line-height: 1.4;
+    }
+  </style>
+</head>
+<body>
+  <div class="ptr-bar" id="ptrBar">당겨서 새로고침</div>
+
+  <div class="app">
+    <!-- Top Header: 우리(=전체) · 소정 · 범구 -->
+    <div class="header">
+      <div class="owner-seg" id="ownerSeg">
+        <button class="owner-btn active" data-owner="us" type="button">우리</button>
+        <button class="owner-btn" data-owner="sj" type="button">소정</button>
+        <button class="owner-btn" data-owner="bk" type="button">범구</button>
+      </div>
+
+      <div class="header-actions">
+        <button class="icon-circle-btn" id="openSearchBtn" type="button" aria-label="검색">🔍</button>
+        <button class="icon-circle-btn" id="openSettingsBtn" type="button" aria-label="설정">⚙️</button>
+      </div>
+    </div>
+
+    <!-- Sub-scope bar when 소정 or 범구 selected -->
+    <div class="sub-seg" id="subSeg">
+      <button class="sub-pill active" data-scope="all" type="button">전체</button>
+      <button class="sub-pill" data-scope="personal" type="button">개인 일정</button>
+      <button class="sub-pill" data-scope="work" type="button">업무 일정</button>
+    </div>
+
+    <!-- 1. Monthly / Weekly Calendar -->
+    <div class="card" id="calendarCard">
+      <div class="cal-toolbar">
+        <div class="cal-nav-left">
+          <button class="nav-arrow" id="prevBtn" type="button">‹</button>
+          <span class="nav-title" id="navTitle">2026.12</span>
+          <button class="nav-arrow" id="nextBtn" type="button">›</button>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <div class="owner-seg" id="calModeSeg" style="padding:2px;">
+            <button class="owner-btn active" data-calmode="month" type="button" style="padding:3px 9px;font-size:11.5px;">월</button>
+            <button class="owner-btn" data-calmode="week" type="button" style="padding:3px 9px;font-size:11.5px;">주</button>
+          </div>
+          <button class="today-btn" id="todayBtn" type="button">오늘</button>
+        </div>
+      </div>
+
+      <div class="weekdays">
+        <span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span>
+      </div>
+      <div class="cal-weeks" id="calWeeks"></div>
+
+      <div class="cal-resize-handle" id="calResizeHandle">
+        <div class="cal-resize-pill"></div>
+      </div>
+    </div>
+
+    <!-- 2. Selected Day Detail Checklist + Quick Templates -->
+    <div class="card">
+      <div class="sec-head">
+        <span class="sec-title" id="dayDetailTitle">12.15 (화)</span>
+        <span class="sec-sub" id="dayDetailCount">0건</span>
+      </div>
+      <div class="tpl-bar" id="tplBar"></div>
+      <div id="dayDetailList"></div>
+    </div>
+
+    <!-- 3. Upcoming 7 Days Checklist -->
+    <div class="card">
+      <div class="sec-head">
+        <span class="sec-title">앞으로 일주일 일정</span>
+        <span class="sec-sub" id="upcomingRangeLabel"></span>
+      </div>
+      <div id="upcoming4wList" style="display:flex;flex-direction:column;gap:6px;"></div>
+    </div>
+
+    <!-- 4. Shared Memo Board -->
+    <div class="card">
+      <div class="sec-head">
+        <span class="sec-title">같이 보는 메모</span>
+        <span class="sec-sub" id="memoCount">0건</span>
+      </div>
+      <div class="memo-input-row">
+        <input class="memo-input" id="quickMemoInput" type="text" placeholder="메모나 장볼 것 바로 적기..." />
+        <button class="memo-add-btn" id="quickMemoBtn" type="button">추가</button>
+      </div>
+      <div id="memoList"></div>
+    </div>
+  </div>
+
+  <button class="fab" id="addBtn" type="button" aria-label="일정 추가">+</button>
+
+  <!-- Fullscreen Event Modal -->
+  <div class="modal-backdrop" id="evModal">
+    <div class="sheet-full" id="evSheet">
+      <div class="sheet-top-bar">
+        <button class="sheet-close" id="closeEvModal" type="button">✕</button>
+        <span class="sheet-title" id="evModalTitle">일정 추가</span>
+        <button class="sheet-save-top" id="saveEvBtn" type="button">저장</button>
+      </div>
+
+      <div class="field">
+        <label>누구 일정인가요?</label>
+        <div class="seg-pills" id="whoRow">
+          <button class="pill-opt active" data-who="us" type="button">우리 (공동)</button>
+          <button class="pill-opt" data-who="sj" type="button">소정</button>
+          <button class="pill-opt" data-who="bk" type="button">범구</button>
+        </div>
+      </div>
+
+      <div class="field" id="scopeField" style="display:none;">
+        <label>구분</label>
+        <div class="seg-pills" id="scopeRow">
+          <button class="pill-opt active" data-scope="personal" type="button">개인 일정</button>
+          <button class="pill-opt" data-scope="work" type="button">업무 일정</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>제목</label>
+        <input id="evTitleInput" type="text" placeholder="일정 제목" />
+      </div>
+
+      <div class="field">
+        <label>컬러 선택</label>
+        <div class="color-group-label">원색 톤</div>
+        <div class="color-row" id="vividColorRow"></div>
+        <div class="color-group-label" style="margin-top:4px;">파스텔 톤 · 직접 지정</div>
+        <div class="color-row" id="pastelColorRow"></div>
+      </div>
+
+      <div class="field">
+        <label>반복</label>
+        <div class="seg-pills" id="repeatRow">
+          <button class="pill-opt active" data-repeat="none" type="button">안함</button>
+          <button class="pill-opt" data-repeat="weekly" type="button">매주</button>
+          <button class="pill-opt" data-repeat="monthly" type="button">매월</button>
+          <button class="pill-opt" data-repeat="yearly" type="button">매년</button>
+          <button class="pill-opt" data-repeat="lunar_yearly" type="button">음력매년</button>
+        </div>
+      </div>
+
+      <div id="lunarInputs" style="display:none;">
+        <div class="row-2">
+          <div class="field">
+            <label>음력 월</label>
+            <select id="lunarMonthInput"></select>
+          </div>
+          <div class="field">
+            <label>음력 일</label>
+            <select id="lunarDayInput"></select>
+          </div>
+        </div>
+        <div style="font-size:11.5px;color:#8B5CF6;font-weight:600;margin-top:4px;" id="lunarPreviewText"></div>
+      </div>
+
+      <div id="solarDateGroup" class="row-2">
+        <div class="field">
+          <label>시작일</label>
+          <input id="evStartInput" type="date" />
+        </div>
+        <div class="field">
+          <label>종료일</label>
+          <input id="evEndInput" type="date" />
+        </div>
+      </div>
+
+      <div class="toggle-box" style="margin-top:2px;">
+        <span style="font-size:13px;font-weight:600;">하루 종일</span>
+        <input id="evAllDayInput" type="checkbox" style="width:18px;height:18px;accent-color:var(--text)" />
+      </div>
+
+      <div id="timeRangeGroup" class="row-2">
+        <div class="field">
+          <label>시작 시간</label>
+          <div class="time-picker-row">
+            <select id="sAmpm"><option value="AM">오전</option><option value="PM">오후</option></select>
+            <select id="sHour"></select>
+            <select id="sMin"></select>
+          </div>
+        </div>
+        <div class="field">
+          <label>종료 시간</label>
+          <div class="time-picker-row">
+            <select id="eAmpm"><option value="AM">오전</option><option value="PM">오후</option></select>
+            <select id="eHour"></select>
+            <select id="eMin"></select>
+          </div>
+        </div>
+      </div>
+
+      <div class="row-2">
+        <div class="field">
+          <label>알림 설정</label>
+          <select id="evAlarmSelect">
+            <option value="none">알림 없음</option>
+            <option value="0m">정각</option>
+            <option value="10m">10분 전</option>
+            <option value="1h">1시간 전</option>
+            <option value="1d">하루 전 오전 9시</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>알림 메모</label>
+          <input id="evAlarmMemoInput" type="text" placeholder="예: 선물 챙기기!" />
+        </div>
+      </div>
+
+      <div class="field">
+        <label>장소 (입력 시 네이버지도 연결)</label>
+        <input id="evPlaceInput" type="text" placeholder="예: 강남 성담빌딩, DMC 타워" />
+      </div>
+
+      <div class="field">
+        <label>메모</label>
+        <textarea id="evMemoInput" placeholder="상세 내용"></textarea>
+      </div>
+
+      <button class="btn-danger" id="deleteEvBtn" type="button" style="display:none">일정 삭제</button>
+    </div>
+  </div>
+
+  <!-- Search Modal -->
+  <div class="modal-backdrop" id="searchModal">
+    <div class="sheet" style="min-height:60dvh;">
+      <div class="sheet-top-bar">
+        <span class="sheet-title">일정 검색</span>
+        <button class="sheet-close" id="closeSearchModal" type="button">✕</button>
+      </div>
+      <input class="memo-input" id="searchInput" type="text" placeholder="제목, 장소, 메모 검색..." style="width:100%;height:40px;" />
+      <div id="searchResultList" style="display:flex;flex-direction:column;gap:6px;"></div>
+    </div>
+  </div>
+
+  <!-- Template Manage & Edit Modal -->
+  <div class="modal-backdrop" id="tplModal">
+    <div class="sheet" style="max-height:90dvh;overflow-y:auto;">
+      <div class="sheet-top-bar">
+        <span class="sheet-title">원터치 템플릿 관리</span>
+        <button class="sheet-close" id="closeTplModal" type="button">✕</button>
+      </div>
+      <div style="font-size:11.5px;color:var(--text-3);">항목을 누르면 아래에서 모든 내용을 수정할 수 있어요</div>
+      <div id="tplManageList" style="display:flex;flex-direction:column;gap:6px;"></div>
+
+      <div style="border-top:1px solid var(--border);padding-top:10px;display:flex;flex-direction:column;gap:8px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span id="tplFormModeLabel" style="font-size:12.5px;font-weight:700;color:var(--text);">새 템플릿 추가</span>
+          <button id="tplResetBtn" type="button" style="display:none;border:none;background:var(--surface-2);color:var(--text-2);font-size:11px;font-weight:700;padding:4px 8px;border-radius:6px;cursor:pointer;">+ 새 템플릿으로</button>
+        </div>
+
+        <div class="row-2">
+          <input class="memo-input" id="newTplTitle" type="text" placeholder="템플릿 이름 (예: 당직)" />
+          <select id="newTplWho" class="memo-input">
+            <option value="us">우리</option>
+            <option value="sj">소정</option>
+            <option value="bk">범구</option>
+          </select>
+        </div>
+
+        <div class="row-2">
+          <select id="newTplScope" class="memo-input">
+            <option value="work">업무</option>
+            <option value="personal">개인</option>
+          </select>
+          <input id="newTplColor" type="color" value="#F97316" style="width:100%;height:36px;border-radius:9px;border:1px solid var(--border);padding:2px;background:var(--surface-2);" />
+        </div>
+
+        <div style="display:flex;align-items:center;justify-content:space-between;background:var(--surface-2);padding:7px 10px;border-radius:9px;">
+          <span style="font-size:12px;font-weight:600;">하루 종일</span>
+          <input id="newTplAllDay" type="checkbox" checked style="width:18px;height:18px;accent-color:var(--accent);" />
+        </div>
+
+        <div class="row-2" id="newTplTimeRow" style="display:none;">
+          <input class="memo-input" id="newTplStartTime" type="time" value="09:00" />
+          <input class="memo-input" id="newTplEndTime" type="time" value="18:00" />
+        </div>
+
+        <input class="memo-input" id="newTplPlace" type="text" placeholder="기본 장소 (선택 · 네이버지도 연결)" />
+        <input class="memo-input" id="newTplMemo" type="text" placeholder="기본 메모 (선택)" />
+
+        <button class="sheet-save-top" id="addTplBtn" type="button" style="height:40px;border-radius:10px;">템플릿 추가</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div class="modal-backdrop" id="settingsModal">
+    <div class="sheet">
+      <div class="sheet-top-bar">
+        <span class="sheet-title">이름 설정</span>
+        <button class="sheet-close" id="closeSettingsModal" type="button">✕</button>
+      </div>
+      <div class="field"><label>우리 (전체)</label><input id="setUsName" type="text" /></div>
+      <div class="field"><label>내 이름</label><input id="setSjName" type="text" /></div>
+      <div class="field"><label>상대 이름</label><input id="setBkName" type="text" /></div>
+      <button class="sheet-save-top" id="saveSettingsBtn" type="button" style="height:42px;border-radius:10px;">저장하기</button>
+    </div>
+  </div>
+
+  <script>
+    const KEYS = {
+      events: 'couplecal_events_v6',
+      memos: 'couplecal_memos_v6',
+      config: 'couplecal_config_v6',
+      templates: 'couplecal_templates_v6',
+      init: 'couplecal_init_v6'
+    };
+
+    const VIVID_COLORS = ['#FF6B78', '#F97316', '#EAB308', '#10B981', '#3B82F6', '#6366F1', '#8B5CF6'];
+    const PASTEL_COLORS = ['#FFB3BA', '#FFDFBA', '#FEF08A', '#A7F3D0', '#BFDBFE', '#DDD6FE', '#E2E8F0'];
+
+    function isLightColor(hex) {
+      const h = hex.replace('#', '');
+      if (h.length !== 6) return false;
+      const r = parseInt(h.slice(0, 2), 16);
+      const g = parseInt(h.slice(2, 4), 16);
+      const b = parseInt(h.slice(4, 6), 16);
+      return (0.299 * r + 0.587 * g + 0.114 * b) > 175;
+    }
+
+    function fmtDate(d) {
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    const todayStr = fmtDate(new Date());
+
+    function addDays(dateStr, diff) {
+      const [y, m, d] = dateStr.split('-').map(Number);
+      return fmtDate(new Date(y, m - 1, d + diff));
+    }
+
+    function getDowLabel(dateStr) {
+      const [y, m, d] = dateStr.split('-').map(Number);
+      return ['일', '월', '화', '수', '목', '금', '토'][new Date(y, m - 1, d).getDay()];
+    }
+
+    const lunarFmt = (() => {
+      try { return new Intl.DateTimeFormat('en-u-ca-chinese', { year: 'numeric', month: 'numeric', day: 'numeric' }); }
+      catch { return null; }
+    })();
+
+    function getLunarMonthDay(dateStr) {
+      if (!lunarFmt) return null;
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const parts = lunarFmt.formatToParts(new Date(y, m - 1, d, 12, 0, 0));
+      const mPart = parts.find(p => p.type === 'month')?.value || '';
+      const dPart = parts.find(p => p.type === 'day')?.value || '';
+      const lm = parseInt(mPart, 10), ld = parseInt(dPart, 10);
+      if (isNaN(lm) || isNaN(ld)) return null;
+      return { month: lm, day: ld, isLeap: /bis|leap/i.test(mPart) };
+    }
+
+    function findSolarDateForLunar(year, lMonth, lDay) {
+      const start = new Date(year, 0, 1);
+      for (let i = 0; i < 410; i++) {
+        const dt = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+        const sStr = fmtDate(dt);
+        const l = getLunarMonthDay(sStr);
+        if (l && l.month === lMonth && l.day === lDay && !l.isLeap) return sStr;
+      }
+      return null;
+    }
+
+    // Korean Holidays Cache by Year
+    const holidayCache = {};
+    function getYearHolidays(year) {
+      if (holidayCache[year]) return holidayCache[year];
+      const map = {};
+      const addSub = (dateStr, name) => {
+        if (!dateStr) return;
+        map[dateStr] = name;
+      };
+      const addWithSubstitute = (dateStr, name, multiDay = false) => {
+        if (!dateStr) return;
+        map[dateStr] = name;
+        const [y, m, d] = dateStr.split('-').map(Number);
+        const dow = new Date(y, m - 1, d).getDay();
+        if (dow === 0 || (dow === 6 && !multiDay)) {
+          let offset = 1;
+          while (true) {
+            const sub = addDays(dateStr, offset);
+            const [sy, sm, sd] = sub.split('-').map(Number);
+            const sdow = new Date(sy, sm - 1, sd).getDay();
+            if (sdow !== 0 && sdow !== 6 && !map[sub]) {
+              map[sub] = '대체공휴일';
+              break;
+            }
+            offset++;
+          }
+        }
+      };
+
+      addSub(`${year}-01-01`, '신정');
+      addWithSubstitute(`${year}-03-01`, '삼일절');
+      addWithSubstitute(`${year}-05-05`, '어린이날');
+      addSub(`${year}-06-06`, '현충일');
+      addWithSubstitute(`${year}-08-15`, '광복절');
+      addWithSubstitute(`${year}-10-03`, '개천절');
+      addWithSubstitute(`${year}-10-09`, '한글날');
+      addWithSubstitute(`${year}-12-25`, '크리스마스');
+
+      // Lunar holidays
+      const seol = findSolarDateForLunar(year, 1, 1);
+      if (seol) {
+        addSub(addDays(seol, -1), '설연휴');
+        addSub(seol, '설날');
+        addSub(addDays(seol, 1), '설연휴');
+        [addDays(seol, -1), seol, addDays(seol, 1)].forEach(d => {
+          const [y, m, day] = d.split('-').map(Number);
+          if (new Date(y, m - 1, day).getDay() === 0) {
+            let off = 1;
+            while (map[addDays(d, off)] || [0, 6].includes(new Date(addDays(d, off)).getDay())) off++;
+            map[addDays(d, off)] = '대체공휴일';
+          }
+        });
+      }
+      const buddha = findSolarDateForLunar(year, 4, 8);
+      addWithSubstitute(buddha, '부처님오신날');
+
+      const chuseok = findSolarDateForLunar(year, 8, 15);
+      if (chuseok) {
+        addSub(addDays(chuseok, -1), '추석연휴');
+        addSub(chuseok, '추석');
+        addSub(addDays(chuseok, 1), '추석연휴');
+        [addDays(chuseok, -1), chuseok, addDays(chuseok, 1)].forEach(d => {
+          const [y, m, day] = d.split('-').map(Number);
+          if (new Date(y, m - 1, day).getDay() === 0) {
+            let off = 1;
+            while (map[addDays(d, off)] || [0, 6].includes(new Date(addDays(d, off)).getDay())) off++;
+            map[addDays(d, off)] = '대체공휴일';
+          }
+        });
+      }
+
+      holidayCache[year] = map;
+      return map;
+    }
+
+    function getKoreanHoliday(dateStr) {
+      const y = Number(dateStr.slice(0, 4));
+      return getYearHolidays(y)[dateStr] || null;
+    }
+
+    const REMOTE_BIN_URL = 'https://jsonstorage.com/PUUZvSkC_zvrpH';
+    const REMOTE_BIN_KEY = 'RGeMqKHWKaIxlZ1Dl2BVfqH2e_kqWe2W';
+    const DEL_KEY = 'cc_deleted_v1';
+    let deletedIds = [];
+    try { deletedIds = JSON.parse(localStorage.getItem(DEL_KEY) || '[]'); } catch { deletedIds = []; }
+
+    function loadJSON(key, fb) {
+      try { const r = localStorage.getItem(key); return r ? JSON.parse(r) : fb; } catch { return fb; }
+    }
+    function saveJSON(key, val, skipSync = false) {
+      localStorage.setItem(key, JSON.stringify(val));
+      if (!skipSync && typeof triggerRemoteSync === 'function') triggerRemoteSync();
+    }
+    function markDeleted(id) {
+      if (!id) return;
+      if (!deletedIds.includes(id)) deletedIds.push(id);
+      if (deletedIds.length > 400) deletedIds = deletedIds.slice(-400);
+      localStorage.setItem(DEL_KEY, JSON.stringify(deletedIds));
+    }
+
+    if (!localStorage.getItem(KEYS.init)) {
+      saveJSON(KEYS.events, [
+        { id: 'r1', who: 'sj', scope: 'personal', color: '#FFB3BA', repeat: 'none', title: '소정이 청모 (지우결혼 12/20)', startDate: '2026-11-25', endDate: '2026-11-25', time: '', allDay: true, alarm: 'none', alarmMemo: '', memo: '', done: true },
+        { id: 'r2', who: 'bk', scope: 'personal', color: '#64748B', repeat: 'none', title: '예비군', startDate: '2026-11-30', endDate: '2026-12-03', time: '', allDay: true, alarm: 'none', alarmMemo: '', memo: '', done: true },
+        { id: 'r3', who: 'bk', scope: 'work', color: '#F97316', repeat: 'none', title: '출근‼️', startDate: '2026-12-05', endDate: '2026-12-05', time: '', allDay: true, alarm: 'none', alarmMemo: '', memo: '', done: true },
+        { id: 'r4', who: 'bk', scope: 'work', color: '#3B82F6', repeat: 'none', title: '오빵이 CJ 2차면접 (연차)', startDate: '2026-12-09', endDate: '2026-12-09', time: '', allDay: true, alarm: 'none', alarmMemo: '', memo: '', done: true },
+        { id: 'r5', who: 'bk', scope: 'work', color: '#F97316', repeat: 'none', title: '출근‼️ (19일이랑 교체)', startDate: '2026-12-12', endDate: '2026-12-12', time: '', allDay: true, alarm: 'none', alarmMemo: '', memo: '', done: true },
+        { id: 'r6', who: 'sj', scope: 'work', color: '#FFDFBA', repeat: 'none', title: '소정이 너구리 알바', startDate: '2026-12-12', endDate: '2026-12-12', time: '', allDay: true, alarm: 'none', alarmMemo: '', memo: '', done: true },
+        { id: 'r7', who: 'bk', scope: 'work', color: '#BFDBFE', repeat: 'none', title: '범규 너구리 알바', startDate: '2026-12-13', endDate: '2026-12-13', time: '', allDay: true, alarm: 'none', alarmMemo: '', memo: '', done: true },
+        { id: 'r8', who: 'sj', scope: 'work', color: '#6366F1', repeat: 'none', title: '소정 팀회식', startDate: '2026-12-17', endDate: '2026-12-17', time: '', allDay: true, alarm: 'none', alarmMemo: '', memo: '', done: false },
+        { id: 'r9', who: 'bk', scope: 'work', color: '#A7F3D0', repeat: 'none', title: '휴무⭐️ (12일이랑 교체)', startDate: '2026-12-19', endDate: '2026-12-19', time: '', allDay: true, alarm: 'none', alarmMemo: '', memo: '', done: false },
+        { id: 'r10', who: 'sj', scope: 'personal', color: '#FF6B78', repeat: 'none', title: '소정이 건강검진 (오전)', startDate: '2026-12-19', endDate: '2026-12-19', time: '09:00', startTime: '09:00', endTime: '11:30', allDay: false, alarm: '1d', alarmMemo: '금식 확인하기!', place: '서울특별시 강남구 테헤란로 411 성담빌딩', memo: '예약번호 1002671018 · 성담빌딩 2~8층, 10층', done: false },
+        { id: 'r11', who: 'us', scope: 'shared', color: '#10B981', repeat: 'none', title: '지우 결혼식 참석⭐️', startDate: '2026-12-20', endDate: '2026-12-20', time: '15:00', allDay: false, alarm: '1h', alarmMemo: '축의금 챙기기', memo: '일요일 오후 3시', done: false },
+        { id: 'r12', who: 'sj', scope: 'work', color: '#6366F1', repeat: 'none', title: '소정 본부 회식', startDate: '2026-12-29', endDate: '2026-12-29', time: '', allDay: true, alarm: 'none', alarmMemo: '', memo: '', done: false },
+        { id: 'r13', who: 'us', scope: 'shared', color: '#10B981', repeat: 'none', title: '소정이 공동연차 / 오빠 연차사용', startDate: '2026-12-31', endDate: '2026-12-31', time: '', allDay: true, alarm: 'none', alarmMemo: '', memo: '', done: false },
+        { id: 'r14', who: 'bk', scope: 'work', color: '#A7F3D0', repeat: 'none', title: '휴무', startDate: '2027-01-02', endDate: '2027-01-02', time: '', allDay: true, alarm: 'none', alarmMemo: '', memo: '', done: false },
+        { id: 'r15', who: 'bk', scope: 'work', color: '#F97316', repeat: 'none', title: '출근⭐️', startDate: '2027-01-09', endDate: '2027-01-09', time: '', allDay: true, alarm: 'none', alarmMemo: '', memo: '', done: false },
+        { id: 'r16', who: 'us', scope: 'shared', color: '#EAB308', repeat: 'none', title: '너구리 회식⭐️', startDate: '2027-01-09', endDate: '2027-01-09', time: '', allDay: true, alarm: 'none', alarmMemo: '', memo: '', done: false },
+        { id: 'r17', who: 'bk', scope: 'work', color: '#A7F3D0', repeat: 'none', title: '휴무', startDate: '2027-01-16', endDate: '2027-01-16', time: '', allDay: true, alarm: 'none', alarmMemo: '', memo: '', done: false },
+        { id: 'r18', who: 'us', scope: 'shared', color: '#10B981', repeat: 'none', title: '이승엽 결혼식 DMC 참석⭐️', startDate: '2027-01-16', endDate: '2027-01-16', time: '', allDay: true, alarm: 'none', alarmMemo: '', memo: '', done: false },
+        { id: 'r19', who: 'bk', scope: 'personal', color: '#8B5CF6', repeat: 'none', title: 'DL 점검단 연말 모임⭐️', startDate: '2027-01-16', endDate: '2027-01-16', time: '', allDay: true, alarm: 'none', alarmMemo: '', memo: '', done: false },
+        { id: 'r20', who: 'bk', scope: 'work', color: '#A7F3D0', repeat: 'none', title: '휴무 (교체 예정)', startDate: '2027-01-23', endDate: '2027-01-23', time: '', allDay: true, alarm: 'none', alarmMemo: '', memo: '', done: false },
+        { id: 'r21', who: 'us', scope: 'shared', color: '#FF6B78', repeat: 'none', title: '김혜련 결혼식 참석⭐️', startDate: '2027-01-23', endDate: '2027-01-23', time: '17:00', allDay: false, alarm: '1d', alarmMemo: '', memo: '오후 5시', done: false },
+        { id: 'r22', who: 'sj', scope: 'personal', color: '#E2E8F0', repeat: 'none', title: '김세령 결혼식 불참❌', startDate: '2027-01-23', endDate: '2027-01-23', time: '13:30', allDay: false, alarm: 'none', alarmMemo: '', memo: '오후 1시 30분 · 원주 가능한지 확인', done: false },
+        { id: 'r23', who: 'bk', scope: 'work', color: '#F97316', repeat: 'none', title: '출근⭐️ (교체 예정)', startDate: '2027-01-30', endDate: '2027-01-30', time: '', allDay: true, alarm: 'none', alarmMemo: '', memo: '', done: false }
+      ]);
+      saveJSON(KEYS.memos, [
+        { id: 'm1', who: 'us', text: '1/23 김세령 결혼식(13:30) 원주 가능한지 확인하기', done: false, createdAt: todayStr },
+        { id: 'm2', who: 'sj', text: '12/19 건강검진 오전 (강남 성담빌딩)', done: false, createdAt: todayStr }
+      ]);
+      saveJSON(KEYS.config, { us: '우리', sj: '소정', bk: '범구' });
+      saveJSON(KEYS.templates, [
+        { id: 't1', title: '출근‼️', who: 'bk', scope: 'work', color: '#F97316' },
+        { id: 't2', title: '휴무⭐️', who: 'bk', scope: 'work', color: '#A7F3D0' },
+        { id: 't3', title: '연차', who: 'us', scope: 'shared', color: '#10B981' },
+        { id: 't4', title: '팀회식', who: 'sj', scope: 'work', color: '#6366F1' },
+        { id: 't5', title: '데이트💚', who: 'us', scope: 'shared', color: '#FF6B78' }
+      ]);
+      localStorage.setItem(KEYS.init, '1');
+    }
+
+    let events = loadJSON(KEYS.events, []);
+    let memos = loadJSON(KEYS.memos, []);
+    let config = loadJSON(KEYS.config, { us: '우리', sj: '소정', bk: '범구' });
+    let templates = loadJSON(KEYS.templates, []);
+
+    let filterOwner = 'us'; // us(=전체) | sj | bk
+    let filterScope = 'all'; // all | personal | work
+    let selectedDate = todayStr;
+    let viewYear = Number(todayStr.slice(0, 4));
+    let viewMonth = Number(todayStr.slice(5, 7));
+    let calViewMode = 'month';
+    let calExpanded = false;
+    let editingEventId = null;
+
+    let formWho = 'us';
+    let formScope = 'personal';
+    let formColor = VIVID_COLORS[3];
+    let formRepeat = 'none';
+
+    // Populate time selects (1-12h, 00-59m)
+    ['sHour', 'eHour'].forEach(id => {
+      const sel = document.getElementById(id);
+      for (let h = 1; h <= 12; h++) sel.innerHTML += `<option value="${h}">${h}시</option>`;
+    });
+    ['sMin', 'eMin'].forEach(id => {
+      const sel = document.getElementById(id);
+      for (let m = 0; m < 60; m++) {
+        const mm = String(m).padStart(2, '0');
+        sel.innerHTML += `<option value="${mm}">${mm}분</option>`;
+      }
+    });
+
+    function to24h(ampm, h12, min) {
+      let h = Number(h12) % 12;
+      if (ampm === 'PM') h += 12;
+      return `${String(h).padStart(2, '0')}:${min}`;
+    }
+
+    function from24h(hhmm) {
+      if (!hhmm || !hhmm.includes(':')) return { ampm: 'AM', h12: '9', min: '00' };
+      const [hStr, mStr] = hhmm.split(':');
+      const h24 = Number(hStr);
+      const ampm = h24 >= 12 ? 'PM' : 'AM';
+      const h12 = String(h24 % 12 === 0 ? 12 : h24 % 12);
+      return { ampm, h12, min: mStr.padStart(2, '0') };
+    }
+
+    function formatKoTime(hhmm) {
+      if (!hhmm || !hhmm.includes(':')) return '';
+      const { ampm, h12, min } = from24h(hhmm);
+      return `${ampm === 'AM' ? '오전' : '오후'} ${h12}:${min}`;
+    }
+
+    // Lunar selects
+    const lmSel = document.getElementById('lunarMonthInput');
+    const ldSel = document.getElementById('lunarDayInput');
+    for (let i = 1; i <= 12; i++) lmSel.innerHTML += `<option value="${i}">음력 ${i}월</option>`;
+    for (let i = 1; i <= 30; i++) ldSel.innerHTML += `<option value="${i}">${i}일</option>`;
+
+    // Color rows
+    document.getElementById('vividColorRow').innerHTML = VIVID_COLORS.map(c =>
+      `<button class="color-dot" data-color="${c}" style="background:${c}" type="button"></button>`
+    ).join('');
+    document.getElementById('pastelColorRow').innerHTML = PASTEL_COLORS.map(c =>
+      `<button class="color-dot" data-color="${c}" style="background:${c}" type="button"></button>`
+    ).join('') + `
+      <label class="color-picker-wrap" title="직접 색상 고르기" id="customColorLabel">
+        🎨
+        <input type="color" id="customColorInput" value="#FF6B78" />
+      </label>
+    `;
+
+    function whoName(who) { return config[who] || who; }
+
+    function filteredBaseEvents() {
+      return events.filter(ev => {
+        if (filterOwner === 'us') return true; // 우리 = 전체 보기
+        if (ev.who !== filterOwner) return false;
+        if (filterScope !== 'all') return ev.scope === filterScope;
+        return true;
+      });
+    }
+
+    function getExpandedEvents(rangeStart, rangeEnd) {
+      const base = filteredBaseEvents();
+      const out = [];
+      const [sY] = rangeStart.split('-').map(Number);
+      const [eY] = rangeEnd.split('-').map(Number);
+
+      base.forEach(ev => {
+        const rep = ev.repeat || 'none';
+        if (rep === 'none') {
+          if (ev.endDate >= rangeStart && ev.startDate <= rangeEnd) out.push(ev);
+        } else if (rep === 'weekly') {
+          let cur = ev.startDate;
+          const dur = Math.round((new Date(ev.endDate) - new Date(ev.startDate)) / 86400000);
+          while (cur <= rangeEnd) {
+            const curEnd = addDays(cur, dur);
+            if (curEnd >= rangeStart && cur <= rangeEnd) out.push({ ...ev, startDate: cur, endDate: curEnd });
+            cur = addDays(cur, 7);
+          }
+        } else if (rep === 'monthly') {
+          const dayNum = Number(ev.startDate.slice(8, 10));
+          for (let y = sY; y <= eY; y++) {
+            for (let m = 1; m <= 12; m++) {
+              const lastD = new Date(y, m, 0).getDate();
+              const dStr = `${y}-${String(m).padStart(2, '0')}-${String(Math.min(dayNum, lastD)).padStart(2, '0')}`;
+              if (dStr >= ev.startDate && dStr >= rangeStart && dStr <= rangeEnd) out.push({ ...ev, startDate: dStr, endDate: dStr });
+            }
+          }
+        } else if (rep === 'yearly') {
+          const mmdd = ev.startDate.slice(5);
+          for (let y = sY; y <= eY; y++) {
+            const dStr = `${y}-${mmdd}`;
+            if (dStr >= ev.startDate && dStr >= rangeStart && dStr <= rangeEnd) out.push({ ...ev, startDate: dStr, endDate: dStr });
+          }
+        } else if (rep === 'lunar_yearly') {
+          for (let y = sY - 1; y <= eY; y++) {
+            const dStr = findSolarDateForLunar(y, ev.lunarMonth, ev.lunarDay);
+            if (dStr && dStr >= rangeStart && dStr <= rangeEnd) out.push({ ...ev, startDate: dStr, endDate: dStr });
+          }
+        }
+      });
+      return out;
+    }
+
+    function updateHeaderUI() {
+      document.querySelectorAll('#ownerSeg .owner-btn').forEach(b => {
+        const o = b.dataset.owner;
+        b.textContent = whoName(o);
+        b.classList.toggle('active', o === filterOwner);
+      });
+      const subSeg = document.getElementById('subSeg');
+      if (filterOwner === 'sj' || filterOwner === 'bk') {
+        subSeg.classList.add('open');
+        subSeg.querySelectorAll('.sub-pill').forEach(p => p.classList.toggle('active', p.dataset.scope === filterScope));
+      } else {
+        subSeg.classList.remove('open');
+      }
+      document.querySelectorAll('#whoRow .pill-opt').forEach(b => {
+        b.textContent = b.dataset.who === 'us' ? `${whoName('us')} (공동)` : whoName(b.dataset.who);
+      });
+    }
+
+    function render() {
+      updateHeaderUI();
+      document.getElementById('navTitle').textContent = `${viewYear}.${String(viewMonth).padStart(2, '0')}`;
+      document.getElementById('calendarCard').classList.toggle('cal-expanded', calExpanded);
+      renderMonthlyCalendar();
+      renderDayDetail();
+      renderMemos();
+      renderUpcoming4Weeks();
+    }
+
+    function renderMonthlyCalendar() {
+      const firstDay = new Date(viewYear, viewMonth - 1, 1);
+      const startDow = firstDay.getDay();
+      const daysInMonth = new Date(viewYear, viewMonth, 0).getDate();
+      const prevDays = new Date(viewYear, viewMonth - 1, 0).getDate();
+
+      let cells = [];
+      let maxLanes = calExpanded ? 5 : 3;
+
+      if (calViewMode === 'week') {
+        const selDt = new Date(selectedDate + 'T12:00:00');
+        const dow = selDt.getDay();
+        for (let i = 0; i < 7; i++) {
+          const dStr = addDays(selectedDate, i - dow);
+          const dObj = new Date(dStr + 'T12:00:00');
+          cells.push({
+            date: dStr,
+            num: dObj.getDate(),
+            other: (dObj.getMonth() + 1) !== viewMonth
+          });
+        }
+        maxLanes = 6;
+      } else {
+        for (let i = startDow - 1; i >= 0; i--) {
+          cells.push({ date: fmtDate(new Date(viewYear, viewMonth - 2, prevDays - i)), num: prevDays - i, other: true });
+        }
+        for (let i = 1; i <= daysInMonth; i++) {
+          cells.push({ date: fmtDate(new Date(viewYear, viewMonth - 1, i)), num: i, other: false });
+        }
+        while (cells.length % 7 !== 0) {
+          const nextIdx = cells.length - (startDow + daysInMonth) + 1;
+          cells.push({ date: fmtDate(new Date(viewYear, viewMonth, nextIdx)), num: nextIdx, other: true });
+        }
+      }
+
+      const expandedEvs = getExpandedEvents(cells[0].date, cells[cells.length - 1].date);
+      let weeksHTML = '';
+
+      for (let w = 0; w < cells.length; w += 7) {
+        const weekCells = cells.slice(w, w + 7);
+        const wStart = weekCells[0].date, wEnd = weekCells[6].date;
+        const weekEvs = expandedEvs
+          .filter(ev => ev.endDate >= wStart && ev.startDate <= wEnd)
+          .sort((a, b) => a.startDate.localeCompare(b.startDate));
+
+        const lanes = [], placed = [], overflow = [0, 0, 0, 0, 0, 0, 0];
+        weekEvs.forEach(ev => {
+          const sCol = ev.startDate <= wStart ? 0 : weekCells.findIndex(c => c.date === ev.startDate);
+          const eCol = ev.endDate >= wEnd ? 6 : weekCells.findIndex(c => c.date === ev.endDate);
+          if (sCol === -1 || eCol === -1) return;
+
+          let laneIdx = 0;
+          while (true) {
+            if (!lanes[laneIdx]) lanes[laneIdx] = Array(7).fill(false);
+            let conflict = false;
+            for (let c = sCol; c <= eCol; c++) if (lanes[laneIdx][c]) { conflict = true; break; }
+            if (!conflict) break;
+            laneIdx++;
+          }
+          if (laneIdx < maxLanes) {
+            for (let c = sCol; c <= eCol; c++) lanes[laneIdx][c] = true;
+            placed.push({ ev, sCol, eCol, laneIdx });
+          } else {
+            for (let c = sCol; c <= eCol; c++) overflow[c]++;
+          }
+        });
+
+        const bgHTML = weekCells.map(c => {
+          const dow = new Date(c.date + 'T12:00:00').getDay();
+          const hol = getKoreanHoliday(c.date);
+          const dowCls = dow === 0 ? 'sunday' : dow === 6 ? 'saturday' : '';
+          return `
+            <div class="cal-day-cell ${dowCls} ${hol ? 'holiday' : ''} ${c.other ? 'other-month' : ''} ${c.date === todayStr ? 'today' : ''} ${c.date === selectedDate ? 'selected' : ''}" data-date="${c.date}">
+              <div class="cal-num">${c.num}</div>
+              ${hol ? `<div class="cal-hol-name">${hol}</div>` : ''}
+            </div>
+          `;
+        }).join('');
+
+        const stackHTML = placed.map(({ ev, sCol, eCol, laneIdx }) => {
+          const bg = ev.color || '#10B981';
+          const fg = isLightColor(bg) ? '#1F2937' : '#FFFFFF';
+          return `
+            <div class="stack-bar ${ev.done ? 'done' : ''}" data-evid="${ev.id}"
+                 style="background:${bg};color:${fg};grid-column:${sCol + 1}/${eCol + 2};grid-row:${laneIdx + 1};">
+              ${ev.repeat === 'lunar_yearly' ? '🌙 ' : ''}${escapeHTML(ev.title)}
+            </div>
+          `;
+        }).join('');
+
+        const moreHTML = overflow.map((cnt, i) =>
+          cnt > 0 ? `<div class="stack-more" style="grid-column:${i + 1};grid-row:${maxLanes + 1};">+${cnt}</div>` : ''
+        ).join('');
+
+        weeksHTML += `
+          <div class="cal-week-row">
+            <div class="cal-day-bg">${bgHTML}</div>
+            <div class="cal-stack-layer">${stackHTML}${moreHTML}</div>
+          </div>
+        `;
+      }
+
+      const container = document.getElementById('calWeeks');
+      container.innerHTML = weeksHTML;
+      container.querySelectorAll('.cal-day-cell').forEach(el => {
+        el.addEventListener('click', () => {
+          selectedDate = el.dataset.date;
+          viewYear = Number(selectedDate.slice(0, 4));
+          viewMonth = Number(selectedDate.slice(5, 7));
+          render();
+        });
+      });
+      container.querySelectorAll('.stack-bar').forEach(el => {
+        el.addEventListener('click', e => { e.stopPropagation(); openEditEvent(el.dataset.evid); });
+      });
+    }
+
+    function scopeLabel(ev) {
+      if (ev.who === 'us') return `${whoName('us')}·공동`;
+      return `${whoName(ev.who)}·${ev.scope === 'work' ? '업무' : '개인'}`;
+    }
+
+    function renderTemplatesBar() {
+      const bar = document.getElementById('tplBar');
+      bar.innerHTML = templates.map(t => `
+        <button class="tpl-chip" data-tplid="${t.id}" type="button">
+          <span class="tpl-dot" style="background:${t.color}"></span>
+          <span>+ ${escapeHTML(t.title)}</span>
+        </button>
+      `).join('') + `<button class="tpl-chip" id="manageTplBtn" type="button" style="color:var(--text-2);">⚙️ 템플릿</button>`;
+
+      bar.querySelectorAll('[data-tplid]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const tpl = templates.find(x => x.id === btn.dataset.tplid);
+          if (!tpl) return;
+          const isAllDay = tpl.allDay !== false;
+          events.push({
+            id: 'ev_' + Date.now(),
+            tplId: tpl.id,
+            who: tpl.who,
+            scope: tpl.who === 'us' ? 'shared' : (tpl.scope || 'work'),
+            color: tpl.color,
+            repeat: 'none',
+            title: tpl.title,
+            startDate: selectedDate,
+            endDate: selectedDate,
+            time: isAllDay ? '' : (tpl.startTime || ''),
+            startTime: isAllDay ? '' : (tpl.startTime || ''),
+            endTime: isAllDay ? '' : (tpl.endTime || ''),
+            allDay: isAllDay,
+            alarm: 'none',
+            alarmMemo: '',
+            place: tpl.place || '',
+            memo: tpl.memo || '',
+            done: false
+          });
+          saveJSON(KEYS.events, events);
+          render();
+        });
+      });
+      document.getElementById('manageTplBtn').addEventListener('click', openTemplateModal);
+    }
+
+    function renderDayDetail() {
+      renderTemplatesBar();
+      const lunar = getLunarMonthDay(selectedDate);
+      const hol = getKoreanHoliday(selectedDate);
+
+      let rangeStart = selectedDate, rangeEnd = selectedDate;
+      if (calViewMode === 'week') {
+        const dow = new Date(selectedDate + 'T12:00:00').getDay();
+        rangeStart = addDays(selectedDate, -dow);
+        rangeEnd = addDays(rangeStart, 6);
+        document.getElementById('dayDetailTitle').textContent =
+          `이번 주 (${rangeStart.slice(5).replace('-', '.')} ~ ${rangeEnd.slice(5).replace('-', '.')})`;
+      } else {
+        document.getElementById('dayDetailTitle').textContent =
+          `${selectedDate.slice(5).replace('-', '.')} (${getDowLabel(selectedDate)})${lunar ? ` · 음 ${lunar.month}.${lunar.day}` : ''}${hol ? ` · ${hol}` : ''}`;
+      }
+
+      const dayEvs = getExpandedEvents(rangeStart, rangeEnd).sort((a, b) =>
+        a.startDate.localeCompare(b.startDate) || (a.time || '99').localeCompare(b.time || '99')
+      );
+      document.getElementById('dayDetailCount').textContent = `${dayEvs.length}건`;
+      const box = document.getElementById('dayDetailList');
+
+      if (!dayEvs.length) {
+        box.innerHTML = `<div class="empty-box">일정이 없어요 · 위 템플릿이나 + 눌러서 추가하기</div>`;
+        return;
+      }
+
+      const alarmMap = { '0m': '정각', '10m': '10분 전', '1h': '1시간 전', '1d': '하루 전 9시' };
+      box.innerHTML = `<div class="ev-list">${dayEvs.map(ev => {
+        const col = ev.color || '#10B981';
+        const fg = isLightColor(col) ? '#1F2937' : '#FFFFFF';
+        const alarmTxt = (ev.alarm && ev.alarm !== 'none') || ev.alarmMemo
+          ? `<div class="ev-alarm-note">🔔 ${alarmMap[ev.alarm] || '알림'}${ev.alarmMemo ? ` · ${escapeHTML(ev.alarmMemo)}` : ''}</div>`
+          : '';
+        const placeHTML = ev.place
+          ? `<a class="place-link" href="https://map.naver.com/p/search/${encodeURIComponent(ev.place)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">📍 ${escapeHTML(ev.place)} · 네이버지도 ↗</a>`
+          : '';
+        return `
+          <div class="ev-item ${ev.done ? 'done' : ''}" data-evid="${ev.id}">
+            <button class="ev-check ${ev.done ? 'checked' : ''}" data-toggle="${ev.id}"
+                    style="${ev.done ? `background:${col};border-color:${col};color:${fg};` : `border-color:${col};`}" type="button">${ev.done ? '✓' : ''}</button>
+            <div class="ev-body">
+              <div class="ev-top">
+                <span class="ev-badge" style="background:${col};color:${fg};">${scopeLabel(ev)}</span>
+                ${calViewMode === 'week' ? `<span style="font-size:11px;font-weight:700;color:var(--text-2);">${ev.startDate.slice(5).replace('-', '.')}(${getDowLabel(ev.startDate)})</span>` : ''}
+                <span class="ev-time">${ev.allDay ? '하루 종일' : (ev.startTime || ev.time ? `${formatKoTime(ev.startTime || ev.time)}${ev.endTime ? ' ~ ' + formatKoTime(ev.endTime) : ''}` : '시간 미정')}</span>
+              </div>
+              <div class="ev-title">${ev.repeat === 'lunar_yearly' ? '🌙 ' : ''}${escapeHTML(ev.title)}</div>
+              ${alarmTxt}
+              ${placeHTML}
+              ${ev.memo ? `<div class="ev-memo">${escapeHTML(ev.memo)}</div>` : ''}
+            </div>
+          </div>
+        `;
+      }).join('')}</div>`;
+
+      box.querySelectorAll('[data-toggle]').forEach(btn => {
+        btn.addEventListener('click', e => {
+          e.stopPropagation();
+          const ev = events.find(x => x.id === btn.dataset.toggle);
+          if (ev) { ev.done = !ev.done; saveJSON(KEYS.events, events); render(); }
+        });
+      });
+      box.querySelectorAll('.ev-item').forEach(el => {
+        el.addEventListener('click', () => openEditEvent(el.dataset.evid));
+      });
+    }
+
+    function renderMemos() {
+      const list = filterOwner === 'us' ? memos : memos.filter(m => m.who === filterOwner);
+      document.getElementById('memoCount').textContent = `${list.filter(m => !m.done).length}건`;
+      const box = document.getElementById('memoList');
+      if (!list.length) {
+        box.innerHTML = `<div class="empty-box">함께 볼 메모를 적어보세요</div>`;
+        return;
+      }
+      box.innerHTML = list.map(m => {
+        const col = m.who === 'sj' ? '#FF6B78' : m.who === 'bk' ? '#3B82F6' : '#10B981';
+        return `
+          <div class="memo-card ${m.done ? 'done' : ''}">
+            <button class="ev-check ${m.done ? 'checked' : ''}" data-memotoggle="${m.id}"
+                    style="${m.done ? `background:${col};border-color:${col};color:#FFF;` : `border-color:${col};`}" type="button">${m.done ? '✓' : ''}</button>
+            <div style="flex:1;min-width:0;">
+              <div class="memo-text">${escapeHTML(m.text)}</div>
+              <div class="memo-meta">${whoName(m.who)} · ${m.createdAt}</div>
+            </div>
+            <button class="memo-del" data-memodel="${m.id}" type="button">✕</button>
+          </div>
+        `;
+      }).join('');
+
+      box.querySelectorAll('[data-memotoggle]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const m = memos.find(x => x.id === btn.dataset.memotoggle);
+          if (m) { m.done = !m.done; saveJSON(KEYS.memos, memos); render(); }
+        });
+      });
+      box.querySelectorAll('[data-memodel]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          markDeleted(btn.dataset.memodel);
+          memos = memos.filter(x => x.id !== btn.dataset.memodel);
+          saveJSON(KEYS.memos, memos);
+          render();
+        });
+      });
+    }
+
+    function renderUpcoming4Weeks() {
+      const startD = addDays(selectedDate, 1);
+      const endD = addDays(selectedDate, 7);
+      const list = getExpandedEvents(startD, endD).sort((a, b) =>
+        a.startDate.localeCompare(b.startDate) || (a.startTime || a.time || '99').localeCompare(b.startTime || b.time || '99')
+      );
+      document.getElementById('upcomingRangeLabel').textContent = `${startD.slice(5).replace('-', '/')} ~ ${endD.slice(5).replace('-', '/')} · ${list.length}건`;
+      const box = document.getElementById('upcoming4wList');
+      if (!list.length) {
+        box.innerHTML = `<div class="empty-box">이후 일주일간 예정된 일정이 없어요</div>`;
+        return;
+      }
+      box.innerHTML = list.map(ev => {
+        const col = ev.color || '#10B981';
+        const fg = isLightColor(col) ? '#1F2937' : '#FFFFFF';
+        const dStr = ev.startDate < startD ? startD : ev.startDate;
+        const mmdd = dStr.slice(5).replace('-', '/');
+        const dow = getDowLabel(dStr);
+        const endTxt = ev.endDate > ev.startDate ? `~${ev.endDate.slice(5).replace('-', '/')}` : '';
+        const t = ev.startTime || ev.time;
+        const timeStr = ev.allDay ? '' : (t ? ` · ${formatKoTime(t)}${ev.endTime ? '~' + formatKoTime(ev.endTime) : ''}` : '');
+        return `
+          <div class="ev-item ${ev.done ? 'done' : ''}" data-up4id="${ev.id}" data-up4date="${dStr}" style="padding:8px 10px;">
+            <button class="ev-check ${ev.done ? 'checked' : ''}" data-up4toggle="${ev.id}"
+                    style="${ev.done ? `background:${col};border-color:${col};color:${fg};` : `border-color:${col};`}" type="button">${ev.done ? '✓' : ''}</button>
+            <div class="ev-body" style="min-width:0;">
+              <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+                <span class="tpl-dot" style="background:${col};width:7px;height:7px;flex-shrink:0;"></span>
+                <span style="font-size:12px;font-weight:800;color:var(--text-2);">${mmdd}(${dow})${endTxt}:</span>
+                <span class="ev-title" style="font-size:13px;">${ev.repeat === 'lunar_yearly' ? '🌙 ' : ''}${escapeHTML(ev.title)}</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:2px;">
+                <span class="ev-time" style="font-size:10.5px;">${scopeLabel(ev)}${escapeHTML(timeStr)}</span>
+                ${ev.place ? `<a href="https://map.naver.com/p/search/${encodeURIComponent(ev.place)}" target="_blank" rel="noopener" style="font-size:10.5px;font-weight:700;color:var(--accent);text-decoration:none;">📍 ${escapeHTML(ev.place)}</a>` : ''}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      box.querySelectorAll('[data-up4toggle]').forEach(btn => {
+        btn.addEventListener('click', e => {
+          e.stopPropagation();
+          const ev = events.find(x => x.id === btn.dataset.up4toggle);
+          if (ev) { ev.done = !ev.done; saveJSON(KEYS.events, events); render(); }
+        });
+      });
+      box.querySelectorAll('[data-up4id]').forEach(el => {
+        el.addEventListener('click', e => {
+          if (e.target.closest('button') || e.target.closest('a')) return;
+          selectedDate = el.dataset.up4date;
+          viewYear = Number(selectedDate.slice(0, 4));
+          viewMonth = Number(selectedDate.slice(5, 7));
+          render();
+          openEditEvent(el.dataset.up4id);
+        });
+      });
+    }
+
+    // Pull to Refresh
+    let ptrStartY = 0, ptrPulling = false;
+    window.addEventListener('touchstart', e => {
+      if (document.querySelector('.modal-backdrop.open')) return;
+      if (window.scrollY <= 2) { ptrStartY = e.touches[0].clientY; ptrPulling = true; }
+    }, { passive: true });
+    window.addEventListener('touchmove', e => {
+      if (!ptrPulling) return;
+      const dy = e.touches[0].clientY - ptrStartY;
+      if (dy > 16 && window.scrollY <= 2) {
+        document.getElementById('ptrBar').style.height = Math.min(44, dy * 0.4) + 'px';
+        document.getElementById('ptrBar').textContent = dy > 70 ? '놓으면 새로고침 ↻' : '당겨서 새로고침';
+      }
+    }, { passive: true });
+    window.addEventListener('touchend', () => {
+      if (!ptrPulling) return;
+      const h = parseInt(document.getElementById('ptrBar').style.height || '0', 10);
+      document.getElementById('ptrBar').style.height = '0px';
+      ptrPulling = false;
+      if (h >= 28) {
+        if (typeof pullFromRemote === 'function') pullFromRemote(true);
+        else render();
+      }
+    });
+
+    // Calendar Swipe Left/Right & Handle Drag
+    let calStartX = 0, calStartY = 0;
+    const calWeeksEl = document.getElementById('calWeeks');
+    calWeeksEl.addEventListener('touchstart', e => {
+      calStartX = e.touches[0].clientX; calStartY = e.touches[0].clientY;
+    }, { passive: true });
+    function moveCalendar(delta) {
+      if (calViewMode === 'week') {
+        selectedDate = addDays(selectedDate, delta * 7);
+        viewYear = Number(selectedDate.slice(0, 4));
+        viewMonth = Number(selectedDate.slice(5, 7));
+      } else {
+        viewMonth += delta;
+        if (viewMonth < 1) { viewMonth = 12; viewYear--; }
+        if (viewMonth > 12) { viewMonth = 1; viewYear++; }
+      }
+      render();
+    }
+
+    document.querySelectorAll('#calModeSeg [data-calmode]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#calModeSeg [data-calmode]').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        calViewMode = btn.dataset.calmode;
+        render();
+      });
+    });
+
+    calWeeksEl.addEventListener('touchend', e => {
+      const dx = e.changedTouches[0].clientX - calStartX;
+      const dy = e.changedTouches[0].clientY - calStartY;
+      if (Math.abs(dx) > 52 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+        moveCalendar(dx < 0 ? 1 : -1);
+      }
+    }, { passive: true });
+
+    let handleY = 0;
+    const handleEl = document.getElementById('calResizeHandle');
+    handleEl.addEventListener('touchstart', e => { handleY = e.touches[0].clientY; }, { passive: true });
+    handleEl.addEventListener('touchend', e => {
+      const dy = e.changedTouches[0].clientY - handleY;
+      if (dy > 20) calExpanded = true;
+      else if (dy < -20) calExpanded = false;
+      else calExpanded = !calExpanded;
+      render();
+    }, { passive: true });
+    handleEl.addEventListener('click', () => { calExpanded = !calExpanded; render(); });
+
+    // Modal Swipe Down to Close
+    let sheetStartY = 0;
+    const evSheet = document.getElementById('evSheet');
+    evSheet.addEventListener('touchstart', e => { if (evSheet.scrollTop <= 0) sheetStartY = e.touches[0].clientY; }, { passive: true });
+    evSheet.addEventListener('touchend', e => {
+      if (evSheet.scrollTop <= 0 && e.changedTouches[0].clientY - sheetStartY > 90) {
+        document.getElementById('evModal').classList.remove('open');
+      }
+    }, { passive: true });
+
+    // Widget Preview
+    function getWeekDates(baseStr) {
+      const [y, m, d] = baseStr.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      const start = new Date(y, m - 1, d - dt.getDay());
+      return Array.from({ length: 7 }, (_, i) => fmtDate(new Date(start.getFullYear(), start.getMonth(), start.getDate() + i)));
+    }
+
+    function renderWidgetPreview() {
+      const box = document.getElementById('widgetPreviewBox');
+      const y = Number(todayStr.slice(0, 4)), m = Number(todayStr.slice(5, 7));
+
+      if (currentWidgetSize === 'monthly') {
+        const firstDow = new Date(y, m - 1, 1).getDay();
+        const days = new Date(y, m, 0).getDate();
+        const mStart = `${y}-${String(m).padStart(2, '0')}-01`;
+        const mEnd = `${y}-${String(m).padStart(2, '0')}-${String(days).padStart(2, '0')}`;
+        const mEvs = getExpandedEvents(mStart, mEnd);
+
+        let cells = Array(firstDow).fill('<div></div>');
+        for (let i = 1; i <= days; i++) {
+          const dStr = `${y}-${String(m).padStart(2, '0')}-${String(i).padStart(2, '0')}`;
+          const dayEvs = mEvs.filter(e => e.startDate <= dStr && e.endDate >= dStr);
+          const bars = dayEvs.slice(0, 2).map(e => {
+            const bg = e.color || '#10B981';
+            const fg = isLightColor(bg) ? '#1F2937' : '#FFF';
+            return `<div style="font-size:7.5px;font-weight:600;background:${bg};color:${fg};border-radius:2px;padding:0 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.3;">${escapeHTML(e.title)}</div>`;
+          }).join('');
+          cells.push(`
+            <div style="min-height:42px;padding:2px 1px;border-top:1px solid #F3F4F6;display:flex;flex-direction:column;gap:1.5px;min-width:0;">
+              <div style="text-align:center;font-size:10px;font-weight:${dStr === todayStr ? '800' : '600'};color:${dStr === todayStr ? '#EF4444' : '#181A1F'};">${i}</div>
+              ${bars}
+            </div>
+          `);
+        }
+
+        box.innerHTML = `
+          <div class="ios-widget large">
+            <div class="w-head">
+              <span class="w-date">${y}년 ${m}월</span>
+              <span class="w-sub">MONTHLY</span>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:9px;color:#9CA3AF;margin-bottom:3px;">
+              <span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:1px;flex:1;">
+              ${cells.join('')}
+            </div>
+          </div>
+        `;
+      } else if (currentWidgetSize === 'weekly') {
+        const wDates = getWeekDates(todayStr);
+        const wEvs = getExpandedEvents(wDates[0], wDates[6]);
+        const cols = wDates.map(d => {
+          const dayEvs = wEvs.filter(e => e.startDate <= d && e.endDate >= d).slice(0, 3);
+          return `
+            <div style="background:#F3F4F6;border-radius:8px;padding:4px 2px;min-width:0;display:flex;flex-direction:column;gap:2px;">
+              <div style="text-align:center;font-size:10px;font-weight:700;color:${d === todayStr ? '#EF4444' : '#374151'};">
+                ${getDowLabel(d)} ${Number(d.slice(8))}
+              </div>
+              ${dayEvs.map(e => {
+                const bg = e.color || '#10B981';
+                const fg = isLightColor(bg) ? '#1F2937' : '#FFF';
+                return `<div style="font-size:8px;font-weight:600;padding:1.5px 3px;border-radius:3px;background:${bg};color:${fg};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHTML(e.title)}</div>`;
+              }).join('')}
+            </div>
+          `;
+        }).join('');
+
+        const checkRows = wEvs.slice(0, 4).map(e => {
+          const c = e.color || '#10B981';
+          const fg = isLightColor(c) ? '#1F2937' : '#FFF';
+          return `
+            <div class="w-check-row" style="${e.done ? 'opacity:.5;' : ''}">
+              <span class="w-box" style="border-color:${c};${e.done ? `background:${c};color:${fg};` : ''}">${e.done ? '✓' : ''}</span>
+              <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;${e.done ? 'text-decoration:line-through;' : ''}">${escapeHTML(e.title)}</span>
+            </div>
+          `;
+        }).join('') || `<div style="font-size:11px;color:#9CA3AF;">이번 주 일정 없음</div>`;
+
+        box.innerHTML = `
+          <div style="display:flex;flex-direction:column;gap:10px;width:100%;align-items:center;">
+            <div class="ios-widget medium" style="min-height:132px;">
+              <div class="w-head" style="margin-bottom:4px;">
+                <span class="w-date">이번 주 (가로 직사각형)</span>
+                <span class="w-sub">WEEKLY</span>
+              </div>
+              <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:3px;flex:1;">${cols}</div>
+            </div>
+            <div class="ios-widget small" style="min-height:152px;">
+              <div>
+                <div class="w-head">
+                  <span class="w-date">이번 주 투두 (정사각)</span>
+                  <span class="w-sub">CHECK</span>
+                </div>
+                ${checkRows}
+              </div>
+              <div style="font-size:10px;color:#6B7280;">이번 주 ${wEvs.length}건</div>
+            </div>
+          </div>
+        `;
+      } else if (currentWidgetSize === 'day') {
+        const dayEvs = getExpandedEvents(todayStr, todayStr).slice(0, 4);
+        const rows = dayEvs.length
+          ? dayEvs.map(e => {
+              const c = e.color || '#10B981';
+              return `<div class="w-check-row"><span class="w-box" style="border-color:${c};${e.done ? `background:${c};` : ''}">${e.done ? '✓' : ''}</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHTML(e.title)}</span></div>`;
+            }).join('')
+          : `<div style="font-size:12px;color:#9CA3AF;">오늘 일정 없음</div>`;
+        box.innerHTML = `<div class="ios-widget small"><div><div class="w-head"><span class="w-date">${Number(todayStr.slice(8))}일 (${getDowLabel(todayStr)})</span><span class="w-sub">DAY</span></div>${rows}</div><div style="font-size:10px;color:#6B7280;">오늘 ${dayEvs.length}건</div></div>`;
+      } else {
+        const openMemos = memos.filter(m => !m.done).slice(0, 4);
+        const rows = openMemos.length
+          ? openMemos.map(m => `<div class="w-check-row"><span class="w-box" style="border-color:#10B981"></span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHTML(m.text)}</span></div>`).join('')
+          : `<div style="font-size:12px;color:#9CA3AF;">남겨진 메모 없음</div>`;
+        box.innerHTML = `<div class="ios-widget small"><div><div class="w-head"><span class="w-date" style="color:#181A1F;">📝 메모</span><span class="w-sub">MEMO</span></div>${rows}</div><div style="font-size:10px;color:#6B7280;">우리 캘린더</div></div>`;
+      }
+    }
+
+    function updateLunarPreview() {
+      const yr = Number(todayStr.slice(0, 4));
+      const solar = findSolarDateForLunar(yr, Number(lmSel.value), Number(ldSel.value));
+      document.getElementById('lunarPreviewText').textContent = solar ? `올해(${yr}년) 양력: ${solar.replaceAll('-', '.')}` : '';
+    }
+
+    function syncFormUI() {
+      document.querySelectorAll('#whoRow .pill-opt').forEach(b => b.classList.toggle('active', b.dataset.who === formWho));
+      document.getElementById('scopeField').style.display = (formWho === 'sj' || formWho === 'bk') ? 'flex' : 'none';
+      document.querySelectorAll('#scopeRow .pill-opt').forEach(b => b.classList.toggle('active', b.dataset.scope === formScope));
+
+      const allPresets = [...VIVID_COLORS, ...PASTEL_COLORS];
+      document.querySelectorAll('.color-dot').forEach(d => d.classList.toggle('active', d.dataset.color.toLowerCase() === formColor.toLowerCase()));
+      const lbl = document.getElementById('customColorLabel');
+      if (!allPresets.some(c => c.toLowerCase() === formColor.toLowerCase())) {
+        lbl.style.background = formColor;
+        lbl.style.border = '2px solid var(--text)';
+      } else {
+        lbl.style.background = 'transparent';
+        lbl.style.border = '1.5px dashed var(--text-2)';
+      }
+
+      document.querySelectorAll('#repeatRow .pill-opt').forEach(b => b.classList.toggle('active', b.dataset.repeat === formRepeat));
+      const isLunar = formRepeat === 'lunar_yearly';
+      document.getElementById('lunarInputs').style.display = isLunar ? 'block' : 'none';
+      document.getElementById('solarDateGroup').style.display = isLunar ? 'none' : 'grid';
+      document.getElementById('timeRangeGroup').style.display = document.getElementById('evAllDayInput').checked ? 'none' : 'grid';
+      if (isLunar) updateLunarPreview();
+    }
+
+    function setTimePickers(sTime, eTime) {
+      const s = from24h(sTime || '09:00');
+      const e = from24h(eTime || '10:00');
+      document.getElementById('sAmpm').value = s.ampm;
+      document.getElementById('sHour').value = s.h12;
+      document.getElementById('sMin').value = s.min;
+      document.getElementById('eAmpm').value = e.ampm;
+      document.getElementById('eHour').value = e.h12;
+      document.getElementById('eMin').value = e.min;
+    }
+
+    function openNewEvent(dateStr) {
+      editingEventId = null;
+      document.getElementById('evModalTitle').textContent = '일정 추가';
+      document.getElementById('deleteEvBtn').style.display = 'none';
+      formWho = filterOwner;
+      formScope = (filterScope === 'work') ? 'work' : 'personal';
+      formColor = formWho === 'sj' ? '#FF6B78' : formWho === 'bk' ? '#3B82F6' : '#10B981';
+      formRepeat = 'none';
+      document.getElementById('evTitleInput').value = '';
+      document.getElementById('evStartInput').value = dateStr || selectedDate;
+      document.getElementById('evEndInput').value = dateStr || selectedDate;
+      document.getElementById('evAllDayInput').checked = false;
+      setTimePickers('09:00', '10:00');
+      document.getElementById('evAlarmSelect').value = 'none';
+      document.getElementById('evAlarmMemoInput').value = '';
+      document.getElementById('evPlaceInput').value = '';
+      document.getElementById('evMemoInput').value = '';
+      const l = getLunarMonthDay(dateStr || selectedDate);
+      if (l) { lmSel.value = l.month; ldSel.value = l.day; }
+      syncFormUI();
+      document.getElementById('evModal').classList.add('open');
+    }
+
+    function openEditEvent(id) {
+      const ev = events.find(x => x.id === id);
+      if (!ev) return;
+      editingEventId = id;
+      document.getElementById('evModalTitle').textContent = '일정 수정';
+      document.getElementById('deleteEvBtn').style.display = 'block';
+      formWho = ev.who;
+      formScope = ev.scope || 'personal';
+      formColor = ev.color || '#10B981';
+      formRepeat = ev.repeat || 'none';
+      document.getElementById('evTitleInput').value = ev.title;
+      document.getElementById('evStartInput').value = ev.startDate;
+      document.getElementById('evEndInput').value = ev.endDate;
+      document.getElementById('evAllDayInput').checked = !!ev.allDay;
+      setTimePickers(ev.startTime || ev.time || '09:00', ev.endTime || '10:00');
+      document.getElementById('evAlarmSelect').value = ev.alarm || 'none';
+      document.getElementById('evAlarmMemoInput').value = ev.alarmMemo || '';
+      document.getElementById('evPlaceInput').value = ev.place || '';
+      document.getElementById('evMemoInput').value = ev.memo || '';
+      if (ev.lunarMonth) lmSel.value = ev.lunarMonth;
+      if (ev.lunarDay) ldSel.value = ev.lunarDay;
+      syncFormUI();
+      document.getElementById('evModal').classList.add('open');
+    }
+
+    function escapeHTML(str) {
+      return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    document.querySelectorAll('#ownerSeg .owner-btn').forEach(btn => {
+      btn.addEventListener('click', () => { filterOwner = btn.dataset.owner; filterScope = 'all'; render(); });
+    });
+    document.querySelectorAll('#subSeg .sub-pill').forEach(btn => {
+      btn.addEventListener('click', () => { filterScope = btn.dataset.scope; render(); });
+    });
+
+    document.getElementById('prevBtn').addEventListener('click', () => moveCalendar(-1));
+    document.getElementById('nextBtn').addEventListener('click', () => moveCalendar(1));
+    document.getElementById('todayBtn').addEventListener('click', () => { selectedDate = todayStr; viewYear = Number(todayStr.slice(0, 4)); viewMonth = Number(todayStr.slice(5, 7)); render(); });
+
+    document.getElementById('quickMemoBtn').addEventListener('click', () => {
+      const inp = document.getElementById('quickMemoInput');
+      const txt = inp.value.trim();
+      if (!txt) return;
+      memos.unshift({ id: 'm_' + Date.now(), who: filterOwner, text: txt, done: false, createdAt: todayStr });
+      inp.value = '';
+      saveJSON(KEYS.memos, memos);
+      render();
+    });
+    document.getElementById('quickMemoInput').addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('quickMemoBtn').click(); });
+
+    document.getElementById('addBtn').addEventListener('click', () => openNewEvent(selectedDate));
+    document.getElementById('closeEvModal').addEventListener('click', () => document.getElementById('evModal').classList.remove('open'));
+    document.querySelectorAll('#whoRow .pill-opt').forEach(b => b.addEventListener('click', () => { formWho = b.dataset.who; syncFormUI(); }));
+    document.querySelectorAll('#scopeRow .pill-opt').forEach(b => b.addEventListener('click', () => { formScope = b.dataset.scope; syncFormUI(); }));
+    document.querySelectorAll('.color-dot').forEach(d => d.addEventListener('click', () => { formColor = d.dataset.color; syncFormUI(); }));
+    document.getElementById('customColorInput').addEventListener('input', e => { formColor = e.target.value; syncFormUI(); });
+    document.querySelectorAll('#repeatRow .pill-opt').forEach(b => b.addEventListener('click', () => { formRepeat = b.dataset.repeat; syncFormUI(); }));
+    lmSel.addEventListener('change', updateLunarPreview);
+    ldSel.addEventListener('change', updateLunarPreview);
+
+    document.getElementById('evAllDayInput').addEventListener('change', syncFormUI);
+
+    document.getElementById('saveEvBtn').addEventListener('click', () => {
+      const title = document.getElementById('evTitleInput').value.trim();
+      if (!title) return;
+      const isLunar = formRepeat === 'lunar_yearly';
+      const allDay = isLunar ? true : document.getElementById('evAllDayInput').checked;
+      const startTime = allDay ? '' : to24h(document.getElementById('sAmpm').value, document.getElementById('sHour').value, document.getElementById('sMin').value);
+      const endTime = allDay ? '' : to24h(document.getElementById('eAmpm').value, document.getElementById('eHour').value, document.getElementById('eMin').value);
+      const startDate = document.getElementById('evStartInput').value || selectedDate;
+      let endDate = document.getElementById('evEndInput').value || startDate;
+      if (endDate < startDate) endDate = startDate;
+      const obj = {
+        id: editingEventId || 'ev_' + Date.now(),
+        who: formWho,
+        scope: formWho === 'us' ? 'shared' : formScope,
+        color: formColor,
+        repeat: formRepeat,
+        title,
+        startDate,
+        endDate,
+        time: startTime,
+        startTime,
+        endTime,
+        allDay,
+        alarm: document.getElementById('evAlarmSelect').value,
+        alarmMemo: document.getElementById('evAlarmMemoInput').value.trim(),
+        place: document.getElementById('evPlaceInput').value.trim(),
+        memo: document.getElementById('evMemoInput').value.trim(),
+        lunarMonth: Number(lmSel.value),
+        lunarDay: Number(ldSel.value),
+        done: editingEventId ? (events.find(x => x.id === editingEventId)?.done || false) : false
+      };
+      if (editingEventId) {
+        const i = events.findIndex(x => x.id === editingEventId);
+        if (i > -1) events[i] = obj;
+      } else {
+        events.push(obj);
+      }
+      if (!isLunar) { selectedDate = startDate; viewYear = Number(startDate.slice(0, 4)); viewMonth = Number(startDate.slice(5, 7)); }
+      saveJSON(KEYS.events, events);
+      document.getElementById('evModal').classList.remove('open');
+      render();
+    });
+
+    document.getElementById('deleteEvBtn').addEventListener('click', () => {
+      if (!editingEventId) return;
+      markDeleted(editingEventId);
+      events = events.filter(x => x.id !== editingEventId);
+      saveJSON(KEYS.events, events);
+      document.getElementById('evModal').classList.remove('open');
+      render();
+    });
+
+    // Search Modal Logic
+    function renderSearchResults(q) {
+      const box = document.getElementById('searchResultList');
+      const kw = (q || '').trim().toLowerCase();
+      const end4w = addDays(todayStr, 28);
+      const matched = (kw
+        ? events.filter(ev =>
+            (ev.title || '').toLowerCase().includes(kw) ||
+            (ev.memo || '').toLowerCase().includes(kw) ||
+            (ev.place || '').toLowerCase().includes(kw) ||
+            (ev.alarmMemo || '').toLowerCase().includes(kw))
+        : getExpandedEvents(todayStr, end4w)
+      ).slice().sort((a, b) => a.startDate.localeCompare(b.startDate));
+
+      if (!matched.length) {
+        box.innerHTML = `<div class="empty-box">일치하는 일정이 없어요</div>`;
+        return;
+      }
+      box.innerHTML = matched.map(ev => {
+        const c = ev.color || '#10B981';
+        return `
+          <div class="ev-item" data-srchid="${ev.id}" data-srchdate="${ev.startDate}">
+            <span class="tpl-dot" style="background:${c};margin-top:6px;"></span>
+            <div class="ev-body">
+              <div class="ev-top">
+                <span style="font-size:11.5px;font-weight:700;color:var(--text-2);">${ev.startDate} (${getDowLabel(ev.startDate)})</span>
+                <span class="ev-time">${scopeLabel(ev)}</span>
+              </div>
+              <div class="ev-title">${escapeHTML(ev.title)}</div>
+              ${ev.place ? `<div class="ev-memo">📍 ${escapeHTML(ev.place)}</div>` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      box.querySelectorAll('[data-srchid]').forEach(el => {
+        el.addEventListener('click', () => {
+          selectedDate = el.dataset.srchdate;
+          viewYear = Number(selectedDate.slice(0, 4));
+          viewMonth = Number(selectedDate.slice(5, 7));
+          document.getElementById('searchModal').classList.remove('open');
+          render();
+          openEditEvent(el.dataset.srchid);
+        });
+      });
+    }
+
+    document.getElementById('openSearchBtn').addEventListener('click', () => {
+      document.getElementById('searchInput').value = '';
+      renderSearchResults('');
+      document.getElementById('searchModal').classList.add('open');
+    });
+    document.getElementById('closeSearchModal').addEventListener('click', () => document.getElementById('searchModal').classList.remove('open'));
+    document.getElementById('searchInput').addEventListener('input', e => renderSearchResults(e.target.value));
+
+    // Template Manage Modal Logic
+    let editingTplId = null;
+
+    function resetTplForm() {
+      editingTplId = null;
+      document.getElementById('tplFormModeLabel').textContent = '새 템플릿 추가';
+      document.getElementById('tplResetBtn').style.display = 'none';
+      document.getElementById('addTplBtn').textContent = '템플릿 추가';
+      document.getElementById('newTplTitle').value = '';
+      document.getElementById('newTplWho').value = 'us';
+      document.getElementById('newTplScope').value = 'work';
+      document.getElementById('newTplColor').value = '#F97316';
+      document.getElementById('newTplAllDay').checked = true;
+      document.getElementById('newTplTimeRow').style.display = 'none';
+      document.getElementById('newTplStartTime').value = '09:00';
+      document.getElementById('newTplEndTime').value = '18:00';
+      document.getElementById('newTplPlace').value = '';
+      document.getElementById('newTplMemo').value = '';
+    }
+
+    function loadTplIntoForm(t) {
+      editingTplId = t.id;
+      document.getElementById('tplFormModeLabel').textContent = `수정 중: ${t.title}`;
+      document.getElementById('tplResetBtn').style.display = 'inline-block';
+      document.getElementById('addTplBtn').textContent = '수정 저장';
+      document.getElementById('newTplTitle').value = t.title || '';
+      document.getElementById('newTplWho').value = t.who || 'us';
+      document.getElementById('newTplScope').value = t.scope || 'work';
+      document.getElementById('newTplColor').value = t.color || '#F97316';
+      const isAll = t.allDay !== false;
+      document.getElementById('newTplAllDay').checked = isAll;
+      document.getElementById('newTplTimeRow').style.display = isAll ? 'none' : 'grid';
+      document.getElementById('newTplStartTime').value = t.startTime || '09:00';
+      document.getElementById('newTplEndTime').value = t.endTime || '18:00';
+      document.getElementById('newTplPlace').value = t.place || '';
+      document.getElementById('newTplMemo').value = t.memo || '';
+    }
+
+    function renderTemplateList() {
+      const box = document.getElementById('tplManageList');
+      box.innerHTML = templates.map((t, idx) => `
+        <div class="memo-card" data-edittpl="${t.id}" style="align-items:center;cursor:pointer;${editingTplId === t.id ? 'border:1.5px solid var(--accent);background:#ECFDF5;' : ''}">
+          <span class="tpl-dot" style="background:${t.color};flex-shrink:0;"></span>
+          <div class="memo-text">
+            <div>${escapeHTML(t.title)} <span style="font-size:11px;color:var(--text-3);">(${whoName(t.who)}${t.who !== 'us' ? '·' + (t.scope === 'personal' ? '개인' : '업무') : ''})</span></div>
+            ${t.allDay === false || t.place || t.memo ? `<div style="font-size:10.5px;color:var(--text-3);margin-top:2px;">${t.allDay === false ? `${t.startTime || ''}~${t.endTime || ''} ` : ''}${t.place ? `📍${escapeHTML(t.place)} ` : ''}${t.memo ? escapeHTML(t.memo) : ''}</div>` : ''}
+          </div>
+          <button class="memo-del" data-movetpl="${idx}:-1" type="button" style="font-size:11px;" ${idx === 0 ? 'disabled' : ''}>▲</button>
+          <button class="memo-del" data-movetpl="${idx}:1" type="button" style="font-size:11px;" ${idx === templates.length - 1 ? 'disabled' : ''}>▼</button>
+          <button class="memo-del" data-deltpl="${t.id}" type="button">✕</button>
+        </div>
+      `).join('');
+
+      box.querySelectorAll('[data-edittpl]').forEach(card => {
+        card.addEventListener('click', e => {
+          if (e.target.closest('button')) return;
+          const t = templates.find(x => x.id === card.dataset.edittpl);
+          if (t) { loadTplIntoForm(t); renderTemplateList(); }
+        });
+      });
+      box.querySelectorAll('[data-movetpl]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const [i, dir] = btn.dataset.movetpl.split(':').map(Number);
+          const j = i + dir;
+          if (j < 0 || j >= templates.length) return;
+          [templates[i], templates[j]] = [templates[j], templates[i]];
+          saveJSON(KEYS.templates, templates);
+          renderTemplateList();
+          renderTemplatesBar();
+        });
+      });
+      box.querySelectorAll('[data-deltpl]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          markDeleted(btn.dataset.deltpl);
+          templates = templates.filter(x => x.id !== btn.dataset.deltpl);
+          if (editingTplId === btn.dataset.deltpl) resetTplForm();
+          saveJSON(KEYS.templates, templates);
+          renderTemplateList();
+          renderTemplatesBar();
+        });
+      });
+    }
+
+    function openTemplateModal() {
+      resetTplForm();
+      renderTemplateList();
+      document.getElementById('tplModal').classList.add('open');
+    }
+
+    document.getElementById('newTplAllDay').addEventListener('change', e => {
+      document.getElementById('newTplTimeRow').style.display = e.target.checked ? 'none' : 'grid';
+    });
+    document.getElementById('tplResetBtn').addEventListener('click', () => {
+      resetTplForm();
+      renderTemplateList();
+    });
+    document.getElementById('closeTplModal').addEventListener('click', () => document.getElementById('tplModal').classList.remove('open'));
+    document.getElementById('addTplBtn').addEventListener('click', () => {
+      const title = document.getElementById('newTplTitle').value.trim();
+      if (!title) return;
+      const isAll = document.getElementById('newTplAllDay').checked;
+      const who = document.getElementById('newTplWho').value;
+      const payload = {
+        id: editingTplId || ('t_' + Date.now()),
+        title,
+        who,
+        scope: who === 'us' ? 'shared' : document.getElementById('newTplScope').value,
+        color: document.getElementById('newTplColor').value,
+        allDay: isAll,
+        startTime: isAll ? '' : document.getElementById('newTplStartTime').value,
+        endTime: isAll ? '' : document.getElementById('newTplEndTime').value,
+        place: document.getElementById('newTplPlace').value.trim(),
+        memo: document.getElementById('newTplMemo').value.trim()
+      };
+      if (editingTplId) {
+        const idx = templates.findIndex(x => x.id === editingTplId);
+        if (idx >= 0) {
+          const oldTitle = templates[idx].title;
+          templates[idx] = payload;
+          let changedEv = false;
+          events.forEach(ev => {
+            if (ev.tplId === editingTplId || ev.title === oldTitle || ev.title === payload.title) {
+              ev.tplId = payload.id;
+              ev.title = payload.title;
+              ev.who = payload.who;
+              ev.scope = payload.scope;
+              ev.color = payload.color;
+              ev.allDay = payload.allDay;
+              ev.time = payload.allDay ? '' : (payload.startTime || '');
+              ev.startTime = payload.allDay ? '' : (payload.startTime || '');
+              ev.endTime = payload.allDay ? '' : (payload.endTime || '');
+              if (payload.place) ev.place = payload.place;
+              if (payload.memo) ev.memo = payload.memo;
+              changedEv = true;
+            }
+          });
+          if (changedEv) saveJSON(KEYS.events, events);
+        }
+      } else {
+        templates.push(payload);
+      }
+      saveJSON(KEYS.templates, templates);
+      resetTplForm();
+      renderTemplateList();
+      render();
+    });
+
+    document.getElementById('openSettingsBtn').addEventListener('click', () => {
+      document.getElementById('setUsName').value = config.us;
+      document.getElementById('setSjName').value = config.sj;
+      document.getElementById('setBkName').value = config.bk;
+      document.getElementById('settingsModal').classList.add('open');
+    });
+    document.getElementById('closeSettingsModal').addEventListener('click', () => document.getElementById('settingsModal').classList.remove('open'));
+    document.getElementById('saveSettingsBtn').addEventListener('click', () => {
+      config.us = document.getElementById('setUsName').value.trim() || '우리';
+      config.sj = document.getElementById('setSjName').value.trim() || '소정';
+      config.bk = document.getElementById('setBkName').value.trim() || '범구';
+      saveJSON(KEYS.config, config);
+      document.getElementById('settingsModal').classList.remove('open');
+      render();
+    });
+
+    // Real-time Two-Way Sync (jsonstorage.com)
+    let syncTimer = null;
+    let lastLocalSaveAt = 0;
+    let lastRemoteSnapshot = '';
+
+    function mergeById(localArr, remoteArr, delSet) {
+      const map = new Map();
+      (remoteArr || []).forEach(it => { if (it && it.id && !delSet.has(it.id)) map.set(it.id, it); });
+      (localArr || []).forEach(it => {
+        if (!it || !it.id || delSet.has(it.id)) return;
+        const prev = map.get(it.id);
+        if (!prev || (it.updatedAt || 0) >= (prev.updatedAt || 0)) map.set(it.id, it);
+      });
+      return Array.from(map.values());
+    }
+
+    async function pushToRemoteNow() {
+      clearTimeout(syncTimer);
+      syncTimer = null;
+      const nowTs = Date.now();
+      events.forEach(e => { if (!e.updatedAt) e.updatedAt = nowTs; });
+      memos.forEach(m => { if (!m.updatedAt) m.updatedAt = nowTs; });
+      templates.forEach(t => { if (!t.updatedAt) t.updatedAt = nowTs; });
+      try {
+        let rEvents = [], rMemos = [], rTemplates = [], rDeleted = [];
+        try {
+          const res = await fetch(REMOTE_BIN_URL, { cache: 'no-store' });
+          if (res.ok) {
+            const d = await res.json();
+            if (d && Array.isArray(d.events)) rEvents = d.events;
+            if (d && Array.isArray(d.memos)) rMemos = d.memos;
+            if (d && Array.isArray(d.templates)) rTemplates = d.templates;
+            if (d && Array.isArray(d.deletedIds)) rDeleted = d.deletedIds;
+          }
+        } catch (e) {}
+
+        const delSet = new Set([...deletedIds, ...rDeleted]);
+        deletedIds = Array.from(delSet).slice(-400);
+        localStorage.setItem(DEL_KEY, JSON.stringify(deletedIds));
+
+        events = mergeById(events, rEvents, delSet);
+        memos = mergeById(memos, rMemos, delSet);
+        templates = rTemplates.length ? mergeById(templates, rTemplates, delSet) : templates;
+
+        saveJSON(KEYS.events, events, true);
+        saveJSON(KEYS.memos, memos, true);
+        saveJSON(KEYS.templates, templates, true);
+
+        await fetch(REMOTE_BIN_URL, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', 'X-Bin-Key': REMOTE_BIN_KEY },
+          body: JSON.stringify({ config, events, memos, templates, deletedIds })
+        });
+        render();
+      } catch (e) {}
+    }
+
+    function triggerRemoteSync() {
+      lastLocalSaveAt = Date.now();
+      clearTimeout(syncTimer);
+      syncTimer = setTimeout(pushToRemoteNow, 400);
+    }
+
+    async function pullFromRemote(force = false) {
+      if (!force && (syncTimer || Date.now() - lastLocalSaveAt < 3000)) return;
+      try {
+        const res = await fetch(REMOTE_BIN_URL, { cache: 'no-store' });
+        if (!res.ok) return;
+        if (!force && (syncTimer || Date.now() - lastLocalSaveAt < 3000)) return;
+        const rawText = await res.text();
+        if (!force && rawText === lastRemoteSnapshot) return;
+        lastRemoteSnapshot = rawText;
+        const data = JSON.parse(rawText);
+        if (!data || (!Array.isArray(data.events) || !data.events.length) && (!Array.isArray(data.memos) || !data.memos.length)) {
+          if (events.length || memos.length) pushToRemoteNow();
+          return;
+        }
+        const delSet = new Set([...deletedIds, ...(data.deletedIds || [])]);
+        deletedIds = Array.from(delSet).slice(-400);
+        localStorage.setItem(DEL_KEY, JSON.stringify(deletedIds));
+
+        if (data.config && data.config.us) {
+          config = { ...config, ...data.config };
+          saveJSON(KEYS.config, config, true);
+        }
+        if (Array.isArray(data.events)) {
+          events = mergeById(events, data.events, delSet);
+          saveJSON(KEYS.events, events, true);
+        }
+        if (Array.isArray(data.memos)) {
+          memos = mergeById(memos, data.memos, delSet);
+          saveJSON(KEYS.memos, memos, true);
+        }
+        if (Array.isArray(data.templates) && data.templates.length) {
+          templates = mergeById(templates, data.templates, delSet);
+          saveJSON(KEYS.templates, templates, true);
+        }
+        render();
+      } catch (e) {}
+    }
+
+    render();
+    pullFromRemote(true);
+    setInterval(() => pullFromRemote(false), 10000);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') pullFromRemote(true);
+    });
+  </script>
+</body>
+</html>
