@@ -1397,19 +1397,19 @@
         { id: 'r21', who: 'us', scope: 'shared', color: '#FF6B78', repeat: 'none', title: '김혜련 결혼식 참석⭐️', startDate: '2027-01-23', endDate: '2027-01-23', time: '17:00', allDay: false, alarm: '1d', alarmMemo: '', memo: '오후 5시', done: false },
         { id: 'r22', who: 'sj', scope: 'personal', color: '#E2E8F0', repeat: 'none', title: '김세령 결혼식 불참❌', startDate: '2027-01-23', endDate: '2027-01-23', time: '13:30', allDay: false, alarm: 'none', alarmMemo: '', memo: '오후 1시 30분 · 원주 가능한지 확인', done: false },
         { id: 'r23', who: 'bk', scope: 'work', color: '#F97316', repeat: 'none', title: '출근⭐️ (교체 예정)', startDate: '2027-01-30', endDate: '2027-01-30', time: '', allDay: true, alarm: 'none', alarmMemo: '', memo: '', done: false }
-      ]);
+      ], true);
       saveJSON(KEYS.memos, [
         { id: 'm1', who: 'us', text: '1/23 김세령 결혼식(13:30) 원주 가능한지 확인하기', done: false, createdAt: todayStr },
         { id: 'm2', who: 'sj', text: '12/19 건강검진 오전 (강남 성담빌딩)', done: false, createdAt: todayStr }
-      ]);
-      saveJSON(KEYS.config, { us: '우리', sj: '소정', bk: '범구' });
+      ], true);
+      saveJSON(KEYS.config, { us: '우리', sj: '소정', bk: '범구' }, true);
       saveJSON(KEYS.templates, [
         { id: 't1', title: '출근‼️', who: 'bk', scope: 'work', color: '#F97316' },
         { id: 't2', title: '휴무⭐️', who: 'bk', scope: 'work', color: '#A7F3D0' },
         { id: 't3', title: '연차', who: 'us', scope: 'shared', color: '#10B981' },
         { id: 't4', title: '팀회식', who: 'sj', scope: 'work', color: '#6366F1' },
         { id: 't5', title: '데이트💚', who: 'us', scope: 'shared', color: '#FF6B78' }
-      ]);
+      ], true);
       localStorage.setItem(KEYS.init, '1');
     }
 
