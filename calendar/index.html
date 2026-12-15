@@ -1353,6 +1353,9 @@
     const REMOTE_BIN_KEY = 'RGeMqKHWKaIxlZ1Dl2BVfqH2e_kqWe2W';
     const DEL_KEY = 'cc_deleted_v1';
     let deletedIds = [];
+    let syncTimer = null;
+    let lastLocalSaveAt = 0;
+    let lastRemoteSnapshot = '';
     try { deletedIds = JSON.parse(localStorage.getItem(DEL_KEY) || '[]'); } catch { deletedIds = []; }
 
     function loadJSON(key, fb) {
@@ -2494,10 +2497,6 @@
     });
 
     // Real-time Two-Way Sync (jsonstorage.com)
-    let syncTimer = null;
-    let lastLocalSaveAt = 0;
-    let lastRemoteSnapshot = '';
-
     function mergeById(localArr, remoteArr, delSet) {
       const map = new Map();
       (remoteArr || []).forEach(it => { if (it && it.id && !delSet.has(it.id)) map.set(it.id, it); });
