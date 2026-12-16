@@ -1403,8 +1403,11 @@
       <div id="txSettleBox" class="hidden" style="padding:10px;background:#F0FDFA;border-radius:12px;border:1px dashed var(--primary-border);">
         <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
           <div style="flex:1;">
-            <span style="font-size:11px;font-weight:700;color:var(--text-sub);display:block;margin-bottom:3px;">상대방 정산 금액</span>
-            <input type="text" inputmode="numeric" id="txSettleAmount" class="form-input num" style="height:34px;text-align:right;font-weight:750;" placeholder="반값 자동 입력">
+            <span style="font-size:11px;font-weight:700;color:var(--text-sub);display:block;margin-bottom:3px;">상대방 정산 금액 (눌러서 아래 계산기로 입력)</span>
+            <div id="txSettleAmountBox" style="height:38px;border-radius:10px;border:1px solid var(--border);background:#fff;padding:0 10px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;">
+              <span id="settleCalcExpr" class="num" style="font-size:11px;color:var(--text-sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:6px;"></span>
+              <span id="txSettleAmount" class="num" style="font-size:15px;font-weight:800;color:var(--text);white-space:nowrap;">0원</span>
+            </div>
           </div>
           <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;cursor:pointer;padding-top:16px;white-space:nowrap;">
             <input type="checkbox" id="txSettleDone" style="accent-color:var(--primary);width:16px;height:16px;"> 정산 완료
@@ -3108,6 +3111,8 @@
   // ==================== TRANSACTION MODAL ====================
   let editingId = null, formType = 'expense', formWho = 'me', formCat = 'food', formPayer = 'shared', formMethod = '통장';
   let calcExpr = '0';
+  let settleCalcExpr = '0';
+  let calcTarget = 'main'; // 'main' | 'settle'
 
   function evalCalc(expr) {
     try {
@@ -3137,11 +3142,26 @@
   document.getElementById('txInstallmentMonths').addEventListener('input', updateTxInstPreview);
   document.getElementById('txInstallmentFirstPay').addEventListener('input', updateTxInstPreview);
 
+  function setCalcTarget(target) {
+    calcTarget = target;
+    document.getElementById('calcScreenBox').style.border = target === 'main' ? '1.5px solid var(--primary)' : '1px solid var(--border)';
+    const stBox = document.getElementById('txSettleAmountBox');
+    if (stBox) stBox.style.border = target === 'settle' ? '1.5px solid var(--primary)' : '1px solid var(--border)';
+  }
+
   function updateCalcDisplay() {
     const val = evalCalc(calcExpr);
     const hasOp = /[+\-*/]/.test(calcExpr.slice(1));
     document.getElementById('calcExpr').textContent = hasOp ? calcExpr : '';
     document.getElementById('calcDisplay').textContent = `${fmt(val)}원`;
+
+    const sVal = evalCalc(settleCalcExpr);
+    const sHasOp = /[+\-*/]/.test(settleCalcExpr.slice(1));
+    const sExprEl = document.getElementById('settleCalcExpr');
+    const sDispEl = document.getElementById('txSettleAmount');
+    if (sExprEl) sExprEl.textContent = sHasOp ? settleCalcExpr : '';
+    if (sDispEl) sDispEl.textContent = `${fmt(sVal)}원`;
+
     if (document.getElementById('txIsInstallment').checked) updateTxInstPreview();
   }
 
@@ -3168,6 +3188,8 @@
     formPayer = tx ? (tx.payer || (myDeviceIdentity === 'you' ? 'you' : 'me')) : (myDeviceIdentity === 'you' ? 'you' : 'me');
     formMethod = tx ? (tx.method || '통장') : '통장';
     calcExpr = tx ? String(tx.amount) : '0';
+    settleCalcExpr = (tx && tx.settleAmount) ? String(tx.settleAmount) : '0';
+    setCalcTarget('main');
 
     document.getElementById('txDate').value = tx ? tx.date : selectedDate;
     document.getElementById('txTitle').value = tx ? (tx.title || '') : '';
@@ -3185,7 +3207,6 @@
     document.getElementById('txNeedSettleWrap').classList.toggle('hidden', !isUsExp);
     document.getElementById('txNeedSettle').checked = tx ? !!tx.needSettle : false;
     document.getElementById('txSettleBox').classList.toggle('hidden', !(isUsExp && tx && tx.needSettle));
-    document.getElementById('txSettleAmount').value = tx && tx.settleAmount ? String(tx.settleAmount) : '';
     document.getElementById('txSettleDone').checked = tx ? !!tx.settleDone : false;
 
     document.getElementById('deleteTxBtn').classList.toggle('hidden', !tx);
@@ -3217,21 +3238,27 @@
   }
 
   // Calculator Pad interaction
+  document.getElementById('calcScreenBox').addEventListener('click', () => setCalcTarget('main'));
+  document.getElementById('txSettleAmountBox').addEventListener('click', () => setCalcTarget('settle'));
+
   document.getElementById('calcPad').addEventListener('click', (e) => {
     const btn = e.target.closest('.calc-key');
     if (!btn) return;
     const k = btn.dataset.k;
+    let expr = calcTarget === 'settle' ? settleCalcExpr : calcExpr;
     if (k === 'clear') {
-      calcExpr = '0';
+      expr = '0';
     } else if (k === 'back') {
-      calcExpr = calcExpr.length > 1 ? calcExpr.slice(0, -1) : '0';
+      expr = expr.length > 1 ? expr.slice(0, -1) : '0';
     } else if ('+-*/'.includes(k)) {
-      if ('+-*/'.includes(calcExpr.slice(-1))) calcExpr = calcExpr.slice(0, -1) + k;
-      else calcExpr += k;
+      if ('+-*/'.includes(expr.slice(-1))) expr = expr.slice(0, -1) + k;
+      else expr += k;
     } else {
-      if (calcExpr === '0') calcExpr = (k === '00' ? '0' : k);
-      else calcExpr += k;
+      if (expr === '0') expr = (k === '00' ? '0' : k);
+      else expr += k;
     }
+    if (calcTarget === 'settle') settleCalcExpr = expr;
+    else calcExpr = expr;
     updateCalcDisplay();
   });
   window._openTxById = (id) => {
@@ -3259,10 +3286,7 @@
 
   document.getElementById('txNeedSettle').addEventListener('change', (e) => {
     document.getElementById('txSettleBox').classList.toggle('hidden', !e.target.checked);
-    if (e.target.checked && !document.getElementById('txSettleAmount').value) {
-      const amt = evalCalc(calcExpr);
-      if (amt > 0) document.getElementById('txSettleAmount').value = String(Math.round(amt / 2));
-    }
+    setCalcTarget(e.target.checked ? 'settle' : 'main');
   });
 
   function syncSettleWrapVisibility() {
@@ -3270,6 +3294,7 @@
     document.getElementById('payerGroup').classList.toggle('hidden', !isUsExp);
     document.getElementById('txNeedSettleWrap').classList.toggle('hidden', !isUsExp);
     document.getElementById('txSettleBox').classList.toggle('hidden', !(isUsExp && document.getElementById('txNeedSettle').checked));
+    if (!isUsExp || !document.getElementById('txNeedSettle').checked) setCalcTarget('main');
   }
 
   document.querySelectorAll('#txTypeSelect .sub-seg-btn').forEach(b => b.addEventListener('click', () => {
@@ -3366,8 +3391,7 @@
     const instFirst = instFirstRaw > 0 ? instFirstRaw : amount - instBase * (instMonths - 1);
 
     const needSettle = (formWho === 'us' && formType === 'expense' && document.getElementById('txNeedSettle').checked);
-    const settleAmtRaw = Number(String(document.getElementById('txSettleAmount').value).replace(/[^0-9]/g, '')) || 0;
-    const settleAmount = needSettle ? (settleAmtRaw > 0 ? settleAmtRaw : Math.round(amount / 2)) : 0;
+    const settleAmount = needSettle ? evalCalc(settleCalcExpr) : 0;
     const settleDone = needSettle ? document.getElementById('txSettleDone').checked : false;
 
     const newTx = {
