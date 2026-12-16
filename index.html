@@ -400,11 +400,14 @@
     }
     .cal-dot { width: 4px; height: 4px; border-radius: 50%; }
     .cal-day-sum {
-      font-size: 9.5px;
+      font-size: 9px;
       font-weight: 700;
       line-height: 1.1;
+      letter-spacing: -0.4px;
       text-align: center;
       white-space: nowrap;
+      max-width: 100%;
+      overflow: hidden;
     }
 
     /* Week Strip */
@@ -2041,15 +2044,18 @@
   function renderWallets(ym) {
     const ymTxs = transactions.filter(t => t.date.startsWith(ym));
 
-    // 개인(me / you): 본인 개인 내역 + 본인이 결제한 함께 생활비(us & payer)
+    // 개인(me / you): 본인 개인 내역 + 본인이 결제한 함께 생활비(us & payer) + 정산 송금(transfer) 반영
     function calcPersonWallet(personKey) {
       const inc = ymTxs.filter(t =>
         (t.who === personKey && t.type === 'income') ||
         (t.who === 'us' && t.payer === personKey && t.type === 'income')
       ).reduce((s, t) => s + t.amount, 0);
-      const totalExp = ymTxs.filter(t =>
+      const baseExp = ymTxs.filter(t =>
         t.type === 'expense' && (t.who === personKey || (t.who === 'us' && t.payer === personKey))
       ).reduce((s, t) => s + t.amount, 0);
+      const transferOut = ymTxs.filter(t => t.type === 'transfer' && t.who === personKey).reduce((s, t) => s + t.amount, 0);
+      const transferIn = ymTxs.filter(t => t.type === 'transfer' && t.payer === personKey).reduce((s, t) => s + t.amount, 0);
+      const totalExp = Math.max(0, baseExp + transferOut - transferIn);
       const net = inc - totalExp;
       return { inc, exp: totalExp, net };
     }
@@ -2126,8 +2132,8 @@
         if (hasUs) dots += '<span class="cal-dot dot-us"></span>';
 
         let sumHtml = '';
-        if (dayExp > 0) sumHtml += `<div class="cal-day-sum exp num">-${Math.round(dayExp/1000)}k</div>`;
-        else if (dayInc > 0) sumHtml += `<div class="cal-day-sum inc num">+${Math.round(dayInc/1000)}k</div>`;
+        if (dayExp > 0) sumHtml += `<div class="cal-day-sum exp num">-${fmt(dayExp)}</div>`;
+        if (dayInc > 0) sumHtml += `<div class="cal-day-sum inc num">+${fmt(dayInc)}</div>`;
 
         el.innerHTML = `<span class="cal-num num">${d}</span><div class="cal-tx-dots">${dots}</div>${sumHtml}`;
         el.style.cursor = 'pointer';
@@ -2154,7 +2160,7 @@
         h += `<div class="week-day-box ${ds === selectedDate ? 'active' : ''}" data-ds="${ds}">
           <span style="font-size:11px;color:var(--text-sub);">${names[i]}</span>
           <span style="font-size:14px;font-weight:700;margin:2px 0;">${d.getDate()}</span>
-          <span style="font-size:10px;color:var(--exp);font-weight:700;">${exp ? '-' + Math.round(exp/1000) + 'k' : ''}</span>
+          <span style="font-size:9px;letter-spacing:-0.3px;white-space:nowrap;color:var(--exp);font-weight:700;">${exp ? '-' + fmt(exp) : ''}</span>
         </div>`;
       }
       h += '</div>';
@@ -2228,7 +2234,7 @@
             ${showWholeMonth || searchQuery ? `<span>${t.date.slice(5)}</span>` : ''}
           </div>
         </div>
-        <div class="tx-amt ${t.type === 'income' ? 'inc' : t.type === 'savings' ? 'sav-num' : t.type === 'settle' ? 'settle-num' : 'exp'} num">${t.type === 'income' ? '+' : t.type === 'savings' ? '저축 ' : t.type === 'settle' ? '정산 ' : '-'}${fmt(t.amount)}원</div>`;
+        <div class="tx-amt ${t.type === 'income' ? 'inc' : t.type === 'savings' ? 'sav-num' : (t.type === 'settle' || t.type === 'transfer') ? 'settle-num' : 'exp'} num">${t.type === 'income' ? '+' : t.type === 'savings' ? '저축 ' : t.type === 'settle' ? '정산 ' : t.type === 'transfer' ? '송금 ' : '-'}${fmt(t.amount)}원</div>`;
       item.addEventListener('click', () => openTxModal(t));
       listEl.appendChild(item);
     });
@@ -2878,10 +2884,13 @@
 
   // ==================== SETTLE VIEW (정산: + 정산 입력 내역 연동) ====================
   function renderSettleView(ym) {
-    const settleTxs = transactions.filter(t => t.date.startsWith(ym) && (t.type === 'settle' || (t.who === 'us' && t.type === 'expense')));
-    let mePaid = 0, youPaid = 0;
+    const settleTxs = transactions.filter(t => t.date.startsWith(ym) && (t.type === 'settle' || t.type === 'transfer' || (t.who === 'us' && t.type === 'expense')));
+    let mePaid = 0, youPaid = 0, transferDiff = 0;
     settleTxs.forEach(t => {
-      if (t.type === 'settle') {
+      if (t.type === 'transfer') {
+        if (t.who === 'you' && t.payer === 'me') transferDiff -= t.amount;
+        else if (t.who === 'me' && t.payer === 'you') transferDiff += t.amount;
+      } else if (t.type === 'settle') {
         if (t.who === 'me') mePaid += t.amount;
         else if (t.who === 'you') youPaid += t.amount;
       } else {
@@ -2891,15 +2900,35 @@
     });
     const totalSettle = mePaid + youPaid;
     const diff = Math.round((mePaid - youPaid) / 2);
+    const remaining = diff + transferDiff;
     let msg = '정산할 내역이 없어요 ✨';
-    if (totalSettle > 0 && diff === 0) msg = '두 분이 똑같이 냈어요! 정산 완료 ✨';
-    if (diff > 0) msg = `${config.you} → ${config.me}에게 <strong class="num">${fmt(diff)}원</strong> 보내기`;
-    if (diff < 0) msg = `${config.me} → ${config.you}에게 <strong class="num">${fmt(Math.abs(diff))}원</strong> 보내기`;
+    if ((totalSettle > 0 || transferDiff !== 0) && remaining === 0) msg = '정산 완료 ✨';
+    if (remaining > 0) msg = `${config.you} → ${config.me}에게 <strong class="num">${fmt(remaining)}원</strong> 보내기`;
+    if (remaining < 0) msg = `${config.me} → ${config.you}에게 <strong class="num">${fmt(Math.abs(remaining))}원</strong> 보내기`;
+
+    const settleActionBtn = remaining !== 0 ? `
+      <button id="completeSettleBtn" style="margin-top:10px;width:100%;height:40px;border:none;border-radius:11px;background:var(--primary);color:#fff;font-size:13.5px;font-weight:750;cursor:pointer;box-shadow:0 3px 10px rgba(31,158,137,0.22);">
+        ✅ 정산 완료 (${fmt(Math.abs(remaining))}원 송금 기록)
+      </button>` : '';
 
     let listHtml = '';
     if (settleTxs.length > 0) {
       listHtml = `<div style="margin-top:12px;display:flex;flex-direction:column;gap:8px;">`;
       settleTxs.forEach(t => {
+        if (t.type === 'transfer') {
+          listHtml += `
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:#ECFDF5;border:1px solid #A7F3D0;border-radius:12px;">
+              <div>
+                <div style="font-size:13.5px;font-weight:700;color:#065F46;">💸 정산 송금 완료</div>
+                <div style="font-size:11.5px;color:#047857;">${whoName(t.who)} → ${whoName(t.payer)} · ${t.date.slice(5)}</div>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <div class="num" style="font-weight:800;color:#059669;">${fmt(t.amount)}원</div>
+                <button class="del-transfer-btn" data-id="${t.id}" style="border:none;background:#FEE2E2;color:#DC2626;font-size:11px;font-weight:700;padding:4px 8px;border-radius:8px;cursor:pointer;">취소</button>
+              </div>
+            </div>`;
+          return;
+        }
         const c = getCat(t.type, t.cat);
         const payerName = t.type === 'settle' ? whoName(t.who) : (t.payer === 'me' ? config.me : t.payer === 'you' ? config.you : '공동');
         listHtml += `
@@ -2917,12 +2946,47 @@
     }
 
     document.getElementById('settleContent').innerHTML = `
-      <div style="padding:14px;border-radius:14px;background:var(--primary-soft);text-align:center;font-size:15px;font-weight:700;margin-bottom:12px;">${msg}</div>
+      <div style="padding:14px;border-radius:14px;background:var(--primary-soft);text-align:center;font-size:15px;font-weight:700;margin-bottom:12px;">${msg}${settleActionBtn}</div>
       <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;">
         <div style="padding:10px;background:var(--surface-2);border-radius:12px;"><div style="font-size:11px;color:var(--text-sub);">${config.me} 결제</div><div class="num" style="font-weight:800;">${fmt(mePaid)}원</div></div>
         <div style="padding:10px;background:var(--surface-2);border-radius:12px;"><div style="font-size:11px;color:var(--text-sub);">${config.you} 결제</div><div class="num" style="font-weight:800;">${fmt(youPaid)}원</div></div>
         <div style="padding:10px;background:var(--surface-2);border-radius:12px;"><div style="font-size:11px;color:var(--text-sub);">총 정산액</div><div class="num" style="font-weight:800;">${fmt(totalSettle)}원</div></div>
       </div>${listHtml}`;
+
+    const completeBtn = document.getElementById('completeSettleBtn');
+    if (completeBtn) {
+      completeBtn.addEventListener('click', () => {
+        const fromWho = remaining > 0 ? 'you' : 'me';
+        const toWho = remaining > 0 ? 'me' : 'you';
+        const amt = Math.abs(remaining);
+        const lastDay = new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0).getDate();
+        const ds = ym === todayStr.slice(0, 7) ? todayStr : `${ym}-${pad(lastDay)}`;
+        saveTx({
+          id: 'tr_' + Date.now().toString(36),
+          who: fromWho,
+          payer: toWho,
+          type: 'transfer',
+          amount: amt,
+          cat: 'etc',
+          date: ds,
+          method: '',
+          title: '정산 송금',
+          memo: `${whoName(fromWho)} → ${whoName(toWho)}`,
+          recurring: false,
+          installment: null,
+          createdAt: Date.now()
+        });
+        render();
+        pushToRemoteNow();
+      });
+    }
+    document.querySelectorAll('#settleContent .del-transfer-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        removeTx(btn.dataset.id);
+        render();
+        pushToRemoteNow();
+      });
+    });
   }
 
   // ==================== SETTINGS VIEW (기타 / 설정) ====================
@@ -3386,6 +3450,27 @@
   // Top Bar buttons
   document.getElementById('prevMonthBtn').addEventListener('click', () => { viewMonth--; if (viewMonth < 0) { viewMonth = 11; viewYear--; } render(); });
   document.getElementById('nextMonthBtn').addEventListener('click', () => { viewMonth++; if (viewMonth > 11) { viewMonth = 0; viewYear++; } render(); });
+
+  // Month Calendar horizontal swipe (left = next month, right = prev month)
+  (() => {
+    const box = document.getElementById('calMonthBox');
+    let sx = 0, sy = 0;
+    box.addEventListener('touchstart', (e) => {
+      if (e.touches.length !== 1) return;
+      sx = e.touches[0].clientX;
+      sy = e.touches[0].clientY;
+    }, { passive: true });
+    box.addEventListener('touchend', (e) => {
+      if (e.changedTouches.length !== 1) return;
+      const dx = e.changedTouches[0].clientX - sx;
+      const dy = e.changedTouches[0].clientY - sy;
+      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+        if (dx < 0) { viewMonth++; if (viewMonth > 11) { viewMonth = 0; viewYear++; } }
+        else { viewMonth--; if (viewMonth < 0) { viewMonth = 11; viewYear--; } }
+        render();
+      }
+    }, { passive: true });
+  })();
   document.getElementById('todayBtn').addEventListener('click', () => { viewYear = today.getFullYear(); viewMonth = today.getMonth(); selectedDate = todayStr; showWholeMonth = false; render(); });
   document.getElementById('listModeBtn').addEventListener('click', () => { showWholeMonth = !showWholeMonth; render(); });
 
