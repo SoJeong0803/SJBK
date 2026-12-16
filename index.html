@@ -6,10 +6,10 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="theme-color" content="#F4F6F8">
-  <meta name="apple-mobile-web-app-title" content="Account Book">
+  <meta name="apple-mobile-web-app-title" content="가계부">
   <link rel="apple-touch-icon" sizes="512x512" href="icon.png?v=3">
   <link rel="icon" type="image/png" href="icon.png?v=3">
-  <title>Account Book</title>
+  <title>가계부</title>
   <link rel="preconnect" href="https://cdn.jsdelivr.net">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css">
   <style>
@@ -234,7 +234,7 @@
     /* Account Wallets Grid (통장 잔액/수입/지출 카드) */
     .wallets-strip {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(2, 1fr);
       gap: 8px;
       margin-bottom: 12px;
     }
@@ -242,9 +242,9 @@
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 14px;
-      padding: 10px 8px;
+      padding: 10px 12px;
       box-shadow: var(--shadow-sm);
-      text-align: center;
+      text-align: left;
       transition: border-color 0.15s, transform 0.1s;
       cursor: pointer;
     }
@@ -257,23 +257,36 @@
       font-size: 11.5px;
       font-weight: 700;
       color: var(--text-sub);
-      margin-bottom: 4px;
+      margin-bottom: 3px;
       display: flex;
       align-items: center;
-      justify-content: center;
+      justify-content: space-between;
       gap: 4px;
     }
+    .wallet-name-left {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .wallet-badge {
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
     .wallet-bal {
-      font-size: clamp(11.5px, 3.3vw, 13.5px);
+      font-size: clamp(13.5px, 3.8vw, 15.5px);
       font-weight: 800;
       letter-spacing: -0.3px;
-      margin-bottom: 4px;
+      margin-bottom: 3px;
       word-break: break-all;
     }
     .wallet-sub {
-      font-size: 10px;
+      font-size: 10.5px;
       color: var(--text-muted);
-      line-height: 1.3;
+      line-height: 1.35;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
     }
     .wallet-sub span { white-space: nowrap; }
 
@@ -785,20 +798,40 @@
     #txModal .calc-val { font-size: 22px; }
     #txModal .cat-grid {
       display: grid;
+      grid-template-columns: none;
       grid-auto-flow: column;
-      grid-template-rows: repeat(2, 1fr);
-      grid-auto-columns: calc((100% - 15px) / 4);
-      gap: 5px;
+      grid-template-rows: repeat(2, 54px);
+      grid-auto-columns: calc((100% - 20px) / 4.35);
+      gap: 6px;
       overflow-x: auto;
       overflow-y: hidden;
       max-height: none;
       margin-bottom: 8px;
       flex-shrink: 0;
       scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+      padding-right: 4px;
     }
     #txModal .cat-grid::-webkit-scrollbar { display: none; }
-    #txModal .cat-pill { padding: 6px 2px; font-size: 11px; gap: 2px; border-radius: 10px; }
-    #txModal .cat-pill-ic { font-size: 17px; }
+    #txModal .cat-pill {
+      padding: 4px 3px;
+      font-size: 11px;
+      gap: 2px;
+      border-radius: 10px;
+      height: 54px;
+      width: 100%;
+      min-width: 0;
+      justify-content: center;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+    #txModal .cat-pill span:last-child {
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    #txModal .cat-pill-ic { font-size: 17px; line-height: 1.1; }
     #txModal .chip-scroll { margin-bottom: 10px; padding-bottom: 2px; flex-shrink: 0; gap: 7px; }
     #txModal .chip-btn { padding: 8px 13px; font-size: 13px; font-weight: 700; }
     #txModal .form-input { height: 44px; font-size: 14.5px; border-radius: 12px; padding: 0 12px; }
@@ -957,9 +990,10 @@
           <span style="font-size:11px;color:var(--text-sub);">▾</span>
         </button>
         <div class="brand-menu hidden" id="brandFilterMenu">
-          <button class="brand-menu-item active" data-who="all">✨ 전체 (SJBK)</button>
-          <button class="brand-menu-item" data-who="me"><span class="dot dot-me"></span><span class="label-me">소정히메</span></button>
+          <button class="brand-menu-item active" data-who="all">✨ 전체 (합)</button>
           <button class="brand-menu-item" data-who="you"><span class="dot dot-you"></span><span class="label-you">범구</span></button>
+          <button class="brand-menu-item" data-who="me"><span class="dot dot-me"></span><span class="label-me">소정히메</span></button>
+          <button class="brand-menu-item" data-who="us"><span class="dot dot-us"></span><span class="label-us">오빠랑나</span></button>
         </div>
       </div>
       <div class="month-nav">
@@ -981,30 +1015,38 @@
     <button class="circle-btn" id="searchClearBtn" style="height:42px;width:42px;flex-shrink:0;">✕</button>
   </div>
 
-  <!-- Account Wallets Grid (통장 금액 독립 분리 표시) -->
+  <!-- Account Wallets Grid (2x2: 왼쪽 범구·소정 / 오른쪽 우리·합) -->
   <div class="wallets-strip" id="walletsStrip">
-    <div class="wallet-card" id="walletMe">
-      <div class="wallet-name"><span class="dot dot-me"></span><span class="label-me">소정히메</span></div>
-      <div class="wallet-bal num" id="walletBalMe">0원</div>
-      <div class="wallet-sub">
-        <div>수입 <span class="inc" id="walletIncMe">+0</span></div>
-        <div>지출 <span class="exp" id="walletExpMe">-0</span></div>
-      </div>
-    </div>
     <div class="wallet-card" id="walletYou">
-      <div class="wallet-name"><span class="dot dot-you"></span><span class="label-you">범구</span></div>
+      <div class="wallet-name"><span class="wallet-name-left"><span class="dot dot-you"></span><span class="label-you">범구</span></span><span class="wallet-badge">개인+공통</span></div>
       <div class="wallet-bal num" id="walletBalYou">0원</div>
       <div class="wallet-sub">
-        <div>수입 <span class="inc" id="walletIncYou">+0</span></div>
-        <div>지출 <span class="exp" id="walletExpYou">-0</span></div>
+        <span>수입 <span class="inc" id="walletIncYou">+0</span></span>
+        <span>지출 <span class="exp" id="walletExpYou">-0</span></span>
       </div>
     </div>
     <div class="wallet-card" id="walletUs">
-      <div class="wallet-name"><span class="dot dot-us"></span><span class="label-us">오빠랑나</span></div>
+      <div class="wallet-name"><span class="wallet-name-left"><span class="dot dot-us"></span><span class="label-us">오빠랑나</span></span><span class="wallet-badge">함께 생활비</span></div>
       <div class="wallet-bal num" id="walletBalUs">0원</div>
+      <div class="wallet-sub" id="walletSubUs">
+        <span><span class="label-you">범구</span> <span class="exp" id="walletUsYou">-0</span></span>
+        <span><span class="label-me">소정히메</span> <span class="exp" id="walletUsMe">-0</span></span>
+      </div>
+    </div>
+    <div class="wallet-card" id="walletMe">
+      <div class="wallet-name"><span class="wallet-name-left"><span class="dot dot-me"></span><span class="label-me">소정히메</span></span><span class="wallet-badge">개인+공통</span></div>
+      <div class="wallet-bal num" id="walletBalMe">0원</div>
       <div class="wallet-sub">
-        <div>수입 <span class="inc" id="walletIncUs">+0</span></div>
-        <div>지출 <span class="exp" id="walletExpUs">-0</span></div>
+        <span>수입 <span class="inc" id="walletIncMe">+0</span></span>
+        <span>지출 <span class="exp" id="walletExpMe">-0</span></span>
+      </div>
+    </div>
+    <div class="wallet-card" id="walletAll">
+      <div class="wallet-name"><span class="wallet-name-left"><span class="dot" style="background:#0F172A;"></span><span>전체</span></span><span class="wallet-badge">총합</span></div>
+      <div class="wallet-bal num" id="walletBalAll">0원</div>
+      <div class="wallet-sub">
+        <span>수입 <span class="inc" id="walletIncAll">+0</span></span>
+        <span>지출 <span class="exp" id="walletExpAll">-0</span></span>
       </div>
     </div>
   </div>
@@ -1313,9 +1355,9 @@
     <div id="payerGroup" class="hidden" style="margin-bottom:10px;padding:8px 10px;background:var(--surface-2);border-radius:12px;">
       <span style="font-size:11.5px;font-weight:700;color:var(--text-sub);margin-bottom:4px;display:block;" id="payerQuestionLabel">누가 결제했나요?</span>
       <div class="who-pills" id="payerSelect" style="margin-bottom:0;">
-        <button class="who-pill active" data-val="shared">공통 결제</button>
-        <button class="who-pill" data-val="me"><span class="label-me">소정히메</span> 냄</button>
+        <button class="who-pill active" data-val="me"><span class="label-me">소정히메</span> 냄</button>
         <button class="who-pill" data-val="you"><span class="label-you">범구</span> 냄</button>
+        <button class="who-pill" data-val="shared">공통 결제</button>
       </div>
     </div>
 
@@ -1937,6 +1979,14 @@
     if (sWho) { sWho.options[0].text = config.me; sWho.options[1].text = config.you; sWho.options[2].text = `${config.us}(공동)`; }
   }
 
+  function txMatchesWho(t, filter) {
+    if (filter === 'all') return true;
+    if (filter === 'me') return t.who === 'me' || (t.who === 'us' && t.payer === 'me');
+    if (filter === 'you') return t.who === 'you' || (t.who === 'us' && t.payer === 'you');
+    if (filter === 'us') return t.who === 'us';
+    return t.who === filter;
+  }
+
   // Render main
   function render() {
     applyLabels();
@@ -1944,7 +1994,7 @@
     document.getElementById('monthTitle').textContent = `${viewYear}년 ${viewMonth + 1}월`;
 
     // Filter month txs
-    const monthTxs = transactions.filter(t => t.date.startsWith(ym) && (whoFilter === 'all' || t.who === whoFilter));
+    const monthTxs = transactions.filter(t => t.date.startsWith(ym) && txMatchesWho(t, whoFilter));
     const totalInc = monthTxs.filter(t => t.type === 'income').reduce((s, t) => s + t.amount, 0);
     const totalExp = monthTxs.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
     document.getElementById('sumIncome').textContent = `+${fmt(totalInc)}원`;
@@ -1981,38 +2031,54 @@
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
   }
 
-  // Wallets rendering
+  // Wallets rendering (2x2: 왼쪽 범구·소정 / 오른쪽 우리·합)
   function renderWallets(ym) {
     const ymTxs = transactions.filter(t => t.date.startsWith(ym));
 
-    function calcWallet(whoKey) {
-      const inc = ymTxs.filter(t => t.who === whoKey && (t.type === 'income' || (whoKey === 'us' && t.type === 'transfer'))).reduce((s, t) => s + t.amount, 0);
-      const totalExp = ymTxs.filter(t => t.who === whoKey && t.type === 'expense').reduce((s, t) => s + t.amount, 0);
-      const creditExp = ymTxs.filter(t => t.who === whoKey && t.type === 'expense' && isCreditMethod(t.method)).reduce((s, t) => s + t.amount, 0);
+    // 개인(me / you): 본인 개인 내역 + 본인이 결제한 함께 생활비(us & payer)
+    function calcPersonWallet(personKey) {
+      const inc = ymTxs.filter(t =>
+        (t.who === personKey && t.type === 'income') ||
+        (t.who === 'us' && t.payer === personKey && t.type === 'income')
+      ).reduce((s, t) => s + t.amount, 0);
+      const totalExp = ymTxs.filter(t =>
+        t.type === 'expense' && (t.who === personKey || (t.who === 'us' && t.payer === personKey))
+      ).reduce((s, t) => s + t.amount, 0);
       const net = inc - totalExp;
-      return { inc, exp: totalExp, net, creditExp };
+      return { inc, exp: totalExp, net };
     }
 
-    const meW = calcWallet('me');
+    const meW = calcPersonWallet('me');
     document.getElementById('walletIncMe').textContent = `+${fmt(meW.inc)}`;
     document.getElementById('walletExpMe').textContent = `-${fmt(meW.exp)}`;
     document.getElementById('walletBalMe').textContent = `${meW.net >= 0 ? '+' : ''}${fmt(meW.net)}원`;
     document.getElementById('walletMe').classList.toggle('active-owner', whoFilter === 'me');
 
-    const youW = calcWallet('you');
+    const youW = calcPersonWallet('you');
     document.getElementById('walletIncYou').textContent = `+${fmt(youW.inc)}`;
     document.getElementById('walletExpYou').textContent = `-${fmt(youW.exp)}`;
     document.getElementById('walletBalYou').textContent = `${youW.net >= 0 ? '+' : ''}${fmt(youW.net)}원`;
     document.getElementById('walletYou').classList.toggle('active-owner', whoFilter === 'you');
 
-    const usW = calcWallet('us');
-    const totalWInc = meW.inc + youW.inc + usW.inc;
-    const totalWExp = meW.exp + youW.exp + usW.exp;
-    const totalWNet = totalWInc - totalWExp;
-    document.getElementById('walletIncUs').textContent = `+${fmt(totalWInc)}`;
-    document.getElementById('walletExpUs').textContent = `-${fmt(totalWExp)}`;
-    document.getElementById('walletBalUs').textContent = `${totalWNet >= 0 ? '+' : ''}${fmt(totalWNet)}원`;
-    document.getElementById('walletUs').classList.toggle('active-owner', whoFilter === 'all');
+    // 우리(us): 함께 생활비로 쓴 내역만 집계 + 범구/소정 각자 부담액 표시
+    const usInc = ymTxs.filter(t => t.who === 'us' && (t.type === 'income' || t.type === 'transfer')).reduce((s, t) => s + t.amount, 0);
+    const usExp = ymTxs.filter(t => t.who === 'us' && t.type === 'expense').reduce((s, t) => s + t.amount, 0);
+    const usNet = usInc - usExp;
+    const usYouExp = ymTxs.filter(t => t.who === 'us' && t.type === 'expense' && t.payer === 'you').reduce((s, t) => s + t.amount, 0);
+    const usMeExp = ymTxs.filter(t => t.who === 'us' && t.type === 'expense' && t.payer === 'me').reduce((s, t) => s + t.amount, 0);
+    document.getElementById('walletBalUs').textContent = `${usNet > 0 ? '+' : ''}${fmt(usNet)}원`;
+    document.getElementById('walletUsYou').textContent = `-${fmt(usYouExp)}`;
+    document.getElementById('walletUsMe').textContent = `-${fmt(usMeExp)}`;
+    document.getElementById('walletUs').classList.toggle('active-owner', whoFilter === 'us');
+
+    // 합(all): 전체 실제 수입/지출/합계 (중복 합산 없음)
+    const allInc = ymTxs.filter(t => t.type === 'income').reduce((s, t) => s + t.amount, 0);
+    const allExp = ymTxs.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
+    const allNet = allInc - allExp;
+    document.getElementById('walletIncAll').textContent = `+${fmt(allInc)}`;
+    document.getElementById('walletExpAll').textContent = `-${fmt(allExp)}`;
+    document.getElementById('walletBalAll').textContent = `${allNet >= 0 ? '+' : ''}${fmt(allNet)}원`;
+    document.getElementById('walletAll').classList.toggle('active-owner', whoFilter === 'all');
   }
 
   // Calendar View (가계부: 월간 · 주간 · 일간 · 할부 · 정산)
@@ -3011,7 +3077,7 @@
     formType = tx ? tx.type : 'expense';
     formWho = tx ? tx.who : (whoFilter === 'all' ? myDeviceIdentity : whoFilter);
     formCat = tx ? tx.cat : getCats(formType)[0].id;
-    formPayer = tx ? (tx.payer || 'shared') : 'shared';
+    formPayer = tx ? (tx.payer || (myDeviceIdentity === 'you' ? 'you' : 'me')) : (myDeviceIdentity === 'you' ? 'you' : 'me');
     formMethod = tx ? (tx.method || '통장') : '통장';
     calcExpr = tx ? String(tx.amount) : '0';
 
@@ -3348,7 +3414,8 @@
   }));
   document.getElementById('walletMe').addEventListener('click', () => setWhoFilter(whoFilter === 'me' ? 'all' : 'me'));
   document.getElementById('walletYou').addEventListener('click', () => setWhoFilter(whoFilter === 'you' ? 'all' : 'you'));
-  document.getElementById('walletUs').addEventListener('click', () => setWhoFilter('all'));
+  document.getElementById('walletUs').addEventListener('click', () => setWhoFilter(whoFilter === 'us' ? 'all' : 'us'));
+  document.getElementById('walletAll').addEventListener('click', () => setWhoFilter('all'));
 
   // Settings Save
   document.querySelectorAll('#myIdentitySelect .who-pill').forEach(b => b.addEventListener('click', () => {
