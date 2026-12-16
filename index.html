@@ -1447,7 +1447,7 @@
     </div>
 
     <div style="display:flex;gap:8px;">
-      <button class="btn-danger hidden" id="deleteTxBtn">삭제</button>
+      <button class="btn-danger hidden" id="deleteTxBtn" style="flex-shrink:0;min-width:68px;white-space:nowrap;padding:0 16px;">삭제</button>
       <button class="btn-primary" id="saveTxBtn">저장하기</button>
     </div>
   </div>
@@ -1802,23 +1802,28 @@
   let assetSub = 'savings';
   let searchQuery = '';
 
-  function processRecurringRules() {
+  function processRecurringRules(targetY, targetM) {
     if (!Array.isArray(recurringRules) || recurringRules.length === 0) return false;
     const delSet = new Set(deletedIds || []);
-    const curY = today.getFullYear(), curM = today.getMonth() + 1;
+    const fut = new Date(today.getFullYear(), today.getMonth() + 12, 1);
+    let limitY = fut.getFullYear(), limitM = fut.getMonth() + 1;
+    if (targetY && targetM) {
+      if (targetY > limitY || (targetY === limitY && targetM > limitM)) {
+        limitY = targetY; limitM = targetM;
+      }
+    }
     let addedAny = false;
     recurringRules.forEach(rule => {
       if (!rule || !rule.startDate) return;
       const [sy, sm, sd] = rule.startDate.split('-').map(Number);
       const maxMonths = rule.totalMonths > 0 ? rule.totalMonths : 120;
-      for (let i = 0; i < maxMonths; i++) {
+      for (let i = 1; i < maxMonths; i++) {
         const d = new Date(sy, (sm - 1) + i, 1);
         const y = d.getFullYear(), m = d.getMonth() + 1;
-        if (y > curY || (y === curY && m > curM)) break;
+        if (y > limitY || (y === limitY && m > limitM)) break;
         const lastDay = new Date(y, m, 0).getDate();
         const day = Math.min(sd, lastDay);
         const ds = `${y}-${pad(m)}-${pad(day)}`;
-        if (ds > todayStr) break;
         const ym = `${y}-${pad(m)}`;
         const recTxId = `rec_${rule.id}_${ym}`;
         if (!delSet.has(recTxId) && !localStorage.getItem(TX_PREFIX + recTxId)) {
@@ -1989,6 +1994,7 @@
 
   // Render main
   function render() {
+    processRecurringRules(viewYear, viewMonth + 1);
     applyLabels();
     const ym = `${viewYear}-${pad(viewMonth + 1)}`;
     document.getElementById('monthTitle').textContent = `${viewYear}년 ${viewMonth + 1}월`;
@@ -3284,19 +3290,26 @@
       saveList(INST_KEY, installments);
     }
 
-    // If recurring checked and new tx, register recurring rule for automatic future months
-    if (newTx.recurring && !editingId) {
-      const unit = document.getElementById('txRecurringUnit').value;
-      const cnt = Math.max(2, Number(document.getElementById('txRecurringCount').value) || 12);
-      const totalMonths = unit === 'forever' ? 0 : (unit === 'years' ? cnt * 12 : cnt);
-      recurringRules.push({
-        id: 'r_' + Date.now().toString(36),
-        who: newTx.who, type: newTx.type, amount: newTx.amount, cat: newTx.cat,
-        payer: newTx.payer, method: newTx.method, title: newTx.title, memo: newTx.memo,
-        startDate: dateVal, totalMonths
-      });
-      saveList(REC_KEY, recurringRules);
-      processRecurringRules();
+    // If recurring checked, register recurring rule for automatic future months (works for both new & edited tx)
+    if (newTx.recurring) {
+      const existingRule = recurringRules.find(r =>
+        (r.sourceTxId && r.sourceTxId === newTx.id) ||
+        (r.startDate === dateVal && r.title === newTx.title && r.amount === newTx.amount && r.who === newTx.who)
+      );
+      if (!existingRule) {
+        const unit = document.getElementById('txRecurringUnit').value;
+        const cnt = Math.max(2, Number(document.getElementById('txRecurringCount').value) || 12);
+        const totalMonths = unit === 'forever' ? 0 : (unit === 'years' ? cnt * 12 : cnt);
+        recurringRules.push({
+          id: 'r_' + Date.now().toString(36),
+          sourceTxId: newTx.id,
+          who: newTx.who, type: newTx.type, amount: newTx.amount, cat: newTx.cat,
+          payer: newTx.payer, method: newTx.method, title: newTx.title, memo: newTx.memo,
+          startDate: dateVal, totalMonths
+        });
+        saveList(REC_KEY, recurringRules);
+      }
+      processRecurringRules(viewYear, viewMonth + 1);
     }
 
     saveTx(newTx);
