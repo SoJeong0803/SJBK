@@ -2185,7 +2185,7 @@
       for (let i = 0; i < 7; i++) {
         const d = new Date(start); d.setDate(start.getDate() + i);
         const ds = toDateStr(d);
-        const exp = transactions.filter(t => t.date === ds && t.type === 'expense' && (whoFilter === 'all' || t.who === whoFilter)).reduce((s, t) => s + t.amount, 0);
+        const exp = transactions.filter(t => t.date === ds && t.type === 'expense' && txMatchesWho(t, whoFilter)).reduce((s, t) => s + t.amount, 0);
         h += `<div class="week-day-box ${ds === selectedDate ? 'active' : ''}" data-ds="${ds}">
           <span style="font-size:11px;color:var(--text-sub);">${names[i]}</span>
           <span style="font-size:14px;font-weight:700;margin:2px 0;">${d.getDate()}</span>
@@ -2200,7 +2200,7 @@
     } else {
       const dBox = document.getElementById('calDayBox');
       const d = new Date(selectedDate + 'T00:00:00');
-      const dTxs = transactions.filter(t => t.date === selectedDate && (whoFilter === 'all' || t.who === whoFilter));
+      const dTxs = transactions.filter(t => t.date === selectedDate && txMatchesWho(t, whoFilter));
       const inc = dTxs.filter(t => t.type === 'income').reduce((s, t) => s + t.amount, 0);
       const exp = dTxs.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
       dBox.innerHTML = `<div class="day-nav-bar">
@@ -2224,7 +2224,7 @@
 
     // List rendering
     const listEl = document.getElementById('txList');
-    let listTxs = showWholeMonth ? monthTxs : transactions.filter(t => t.date === selectedDate && (whoFilter === 'all' || t.who === whoFilter));
+    let listTxs = showWholeMonth ? monthTxs : transactions.filter(t => t.date === selectedDate && txMatchesWho(t, whoFilter));
     if (searchQuery) {
       listTxs = transactions.filter(t => {
         const c = getCat(t.type, t.cat);
