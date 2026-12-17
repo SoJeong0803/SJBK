@@ -973,6 +973,48 @@
       grid-template-columns: repeat(2, 1fr);
       gap: 8px;
     }
+    .sync-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      background: transparent;
+      border: none;
+      border-radius: 50%;
+      padding: 0;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .sync-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #9CA3AF;
+      flex-shrink: 0;
+      transition: background-color 0.2s ease;
+    }
+    .sync-badge.synced .sync-dot { background: #10B981; }
+    .sync-badge.syncing .sync-dot { background: #F59E0B; }
+    .sync-badge.error .sync-dot { background: #EF4444; }
+    .backup-btn-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .btn-outline {
+      width: 100%;
+      height: 42px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-outline:active { opacity: 0.8; }
   </style>
 </head>
 <body>
@@ -1006,6 +1048,9 @@
       </div>
     </div>
     <div class="topbar-actions">
+      <button type="button" class="sync-badge" id="syncStatusBadge" title="동기화 대기 (누르면 새로고침)" aria-label="동기화 대기">
+        <span class="sync-dot"></span>
+      </button>
       <button class="icon-btn" id="todayBtn" title="오늘" style="font-size:11px;font-weight:700;">오늘</button>
       <button class="icon-btn" id="searchToggleBtn" title="검색">🔍</button>
       <button class="icon-btn" id="openSettingsBtn" title="설정">⚙️</button>
@@ -1188,7 +1233,7 @@
     <!-- 식비 심층 분석 카드 -->
     <div class="card">
       <div class="card-head">
-        <span class="card-title">🍽️ 식비 & 유흥 심층 분석</span>
+        <span class="card-title" id="foodDeepTitle">🍽️ 이번 달 식비 & 유흥 심층 분석</span>
       </div>
       <div id="foodDeepStats"></div>
     </div>
@@ -1313,6 +1358,42 @@
     <div class="card">
       <div class="card-head"><span class="card-title">🔁 고정지출 · 반복 저축 관리</span></div>
       <div id="recurringRulesList" style="font-size:12.5px;color:var(--text-sub);"></div>
+    </div>
+
+    <!-- 백업 · 복원 · CSV 내보내기 -->
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">💾 데이터 백업 & 복원</span>
+        <span id="settingsSyncText" style="font-size:11.5px;color:var(--text-sub);font-weight:700;">동기화 대기</span>
+      </div>
+      <div class="backup-btn-grid">
+        <button type="button" class="btn-outline" id="exportBackupBtn">📤 백업 내보내기 (JSON)</button>
+        <button type="button" class="btn-outline" id="importBackupBtn">📥 백업 가져오기</button>
+      </div>
+      <button type="button" class="btn-outline" id="exportCsvBtn">📊 거래 내역 CSV 내보내기 (엑셀용)</button>
+      <input type="file" id="importBackupInput" accept=".json,application/json" class="hidden">
+      <div id="backupFeedback" class="hidden" style="margin-top:8px;padding:10px 12px;border-radius:10px;font-size:12px;font-weight:700;line-height:1.45;"></div>
+      <p style="font-size:11.5px;color:var(--text-muted);margin-top:8px;line-height:1.45;">
+        백업 파일에는 거래 내역, 예산, 대출, 할부, 저축, 반복 자동기입, 카테고리 설정이 모두 포함됩니다.
+      </p>
+    </div>
+  </div>
+</div>
+
+<!-- Backup Restore Confirm Modal -->
+<div class="modal-backdrop" id="backupRestoreModal">
+  <div class="sheet">
+    <div class="sheet-topbar">
+      <span style="font-size:16px;font-weight:800;">📥 백업 데이터 복원 확인</span>
+      <button class="circle-btn" id="closeBackupModal">✕</button>
+    </div>
+    <div id="backupPreviewSummary" style="padding:12px;border-radius:12px;background:var(--surface-2);font-size:13px;line-height:1.6;margin-bottom:12px;"></div>
+    <p style="font-size:12px;color:#DC2626;font-weight:700;margin-bottom:14px;">
+      확인 버튼을 누르면 현재 기기와 동기화 서버의 데이터가 이 백업 내용으로 덮어써집니다.
+    </p>
+    <div style="display:flex;gap:8px;">
+      <button type="button" class="btn-outline" id="cancelBackupRestoreBtn">취소</button>
+      <button type="button" class="btn-primary" id="confirmBackupRestoreBtn">덮어쓰고 복원하기</button>
     </div>
   </div>
 </div>
@@ -1879,21 +1960,74 @@
   let syncTimer = null;
   let lastLocalSaveAt = 0;
   let lastRemoteSnapshot = '';
+  let syncState = 'idle';
+  let lastSyncAt = null;
+
+  function formatSyncTime(d) {
+    if (!d) return '';
+    return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+
+  function setSyncStatus(state, timeObj) {
+    syncState = state;
+    if (timeObj) lastSyncAt = timeObj;
+    const badge = document.getElementById('syncStatusBadge');
+    const setTxt = document.getElementById('settingsSyncText');
+    const timeStr = lastSyncAt ? formatSyncTime(lastSyncAt) : '';
+    if (badge) {
+      badge.classList.remove('synced', 'syncing', 'error');
+      let label = '동기화 대기';
+      if (state === 'syncing') {
+        badge.classList.add('syncing');
+        label = '동기화 중';
+      } else if (state === 'synced') {
+        badge.classList.add('synced');
+        label = timeStr ? `동기화됨 (${timeStr})` : '동기화됨';
+      } else if (state === 'error') {
+        badge.classList.add('error');
+        label = navigator.onLine === false ? '오프라인 (동기화 실패)' : '동기화 실패';
+      }
+      badge.title = `${label} (누르면 새로고침)`;
+      badge.setAttribute('aria-label', label);
+    }
+    if (setTxt) {
+      if (state === 'syncing') setTxt.textContent = '동기화 중...';
+      else if (state === 'synced') setTxt.textContent = timeStr ? `마지막 동기화 ${timeStr}` : '동기화됨';
+      else if (state === 'error') setTxt.textContent = navigator.onLine === false ? '오프라인 상태' : '동기화 실패 (누르면 재시도)';
+      else setTxt.textContent = '동기화 대기';
+    }
+  }
+
+  async function overwriteRemoteFromLocal() {
+    setSyncStatus('syncing');
+    try {
+      const payload = JSON.stringify({ config, transactions, loans, installments, savings, recurringRules, deletedIds });
+      const res = await fetch(REMOTE_BIN_URL, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'X-Bin-Key': REMOTE_BIN_KEY },
+        body: payload
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      lastRemoteSnapshot = payload;
+      setSyncStatus('synced', new Date());
+    } catch (e) {
+      setSyncStatus('error');
+      throw e;
+    }
+  }
 
   async function pushToRemoteNow() {
     clearTimeout(syncTimer);
     syncTimer = null;
+    setSyncStatus('syncing');
     try {
       let remoteTxs = [];
       let remoteDeleted = [];
-      try {
-        const res = await fetch(REMOTE_BIN_URL, { cache: 'no-store' });
-        if (res.ok) {
-          const data = await res.json();
-          if (data && Array.isArray(data.transactions)) remoteTxs = data.transactions;
-          if (data && Array.isArray(data.deletedIds)) remoteDeleted = data.deletedIds;
-        }
-      } catch (e) {}
+      const getRes = await fetch(REMOTE_BIN_URL, { cache: 'no-store' });
+      if (!getRes.ok) throw new Error('HTTP ' + getRes.status);
+      const data = await getRes.json();
+      if (data && Array.isArray(data.transactions)) remoteTxs = data.transactions;
+      if (data && Array.isArray(data.deletedIds)) remoteDeleted = data.deletedIds;
 
       const mergedDelSet = new Set([...(deletedIds || []), ...remoteDeleted]);
       deletedIds = Array.from(mergedDelSet).slice(-300);
@@ -1905,34 +2039,44 @@
       const mergedList = Array.from(map.values());
       mergedList.sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt || 0) - (a.createdAt || 0));
 
-      await fetch(REMOTE_BIN_URL, {
+      const payload = JSON.stringify({ config, transactions: mergedList, loans, installments, savings, recurringRules, deletedIds });
+      const putRes = await fetch(REMOTE_BIN_URL, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', 'X-Bin-Key': REMOTE_BIN_KEY },
-        body: JSON.stringify({ config, transactions: mergedList, loans, installments, savings, recurringRules, deletedIds })
+        body: payload
       });
+      if (!putRes.ok) throw new Error('HTTP ' + putRes.status);
+      lastRemoteSnapshot = payload;
 
-      const hadNew = mergedList.length !== transactions.length;
       deletedIds.forEach(id => localStorage.removeItem(TX_PREFIX + id));
       mergedList.forEach(tx => localStorage.setItem(TX_PREFIX + tx.id, JSON.stringify(tx)));
       transactions = loadTransactions();
+      setSyncStatus('synced', new Date());
       render();
-    } catch (e) {}
+    } catch (e) {
+      setSyncStatus('error');
+    }
   }
 
   function triggerRemoteSync() {
     lastLocalSaveAt = Date.now();
     clearTimeout(syncTimer);
+    setSyncStatus('syncing');
     syncTimer = setTimeout(pushToRemoteNow, 400);
   }
 
   async function pullFromRemote(force = false) {
     if (!force && (syncTimer || Date.now() - lastLocalSaveAt < 3000)) return;
+    if (force) setSyncStatus('syncing');
     try {
       const res = await fetch(REMOTE_BIN_URL, { cache: 'no-store' });
-      if (!res.ok) return;
+      if (!res.ok) { setSyncStatus('error'); return; }
       if (!force && (syncTimer || Date.now() - lastLocalSaveAt < 3000)) return;
       const rawText = await res.text();
-      if (!force && rawText === lastRemoteSnapshot) return;
+      if (!force && rawText === lastRemoteSnapshot) {
+        setSyncStatus('synced', new Date());
+        return;
+      }
       lastRemoteSnapshot = rawText;
       const data = JSON.parse(rawText);
 
@@ -1974,9 +2118,12 @@
       if (data && Array.isArray(data.recurringRules)) { recurringRules = data.recurringRules; saveList(REC_KEY, recurringRules); processRecurringRules(); }
 
       const editingSettings = currentView === 'settings' && document.activeElement && document.activeElement.closest('#viewSettings');
+      setSyncStatus('synced', new Date());
       if (!editingSettings) render();
       else applyLabels();
-    } catch (e) {}
+    } catch (e) {
+      setSyncStatus('error');
+    }
   }
 
   // Label updating
@@ -2487,12 +2634,13 @@
 
     const sList = document.getElementById('statsList');
     sList.innerHTML = '';
+    const periodLabel = statsPeriod === 'year' ? `${viewYear}년` : '이번 달';
     if (sorted.length === 0) {
       const emptyMsg = document.createElement('div');
       emptyMsg.style.cssText = 'text-align:center;padding:8px 0 4px;color:var(--text-muted);font-size:12.5px;';
       emptyMsg.innerHTML = whoFilter === 'all'
-        ? '이번 달 지출 내역이 아직 없어요.'
-        : `현재 <strong>${whoName(whoFilter)}</strong> 지출 내역이 아직 없어요.<br><button type="button" onclick="window._resetToAllFilter()" style="margin-top:8px;border:none;background:var(--primary-soft);color:var(--primary);font-size:12px;font-weight:700;padding:6px 12px;border-radius:999px;cursor:pointer;">✨ 전체(SJBK) 통계 보기</button>`;
+        ? `${periodLabel} 지출 내역이 아직 없어요.`
+        : `현재 <strong>${whoName(whoFilter)}</strong> ${periodLabel} 지출 내역이 아직 없어요.<br><button type="button" onclick="window._resetToAllFilter()" style="margin-top:8px;border:none;background:var(--primary-soft);color:var(--primary);font-size:12px;font-weight:700;padding:6px 12px;border-radius:999px;cursor:pointer;">✨ 전체(SJBK) 통계 보기</button>`;
       sList.appendChild(emptyMsg);
     }
     sorted.forEach((item, idx) => {
@@ -2510,15 +2658,17 @@
     });
 
     // Deep Food/Entertainment Breakdown (외식 / 집밥 / 배달 / 술·유흥 / 카페 등 비교)
+    const foodTitleEl = document.getElementById('foodDeepTitle');
+    if (foodTitleEl) foodTitleEl.textContent = `🍽️ ${periodLabel} 식비 & 유흥 심층 분석`;
     const foodBox = document.getElementById('foodDeepStats');
     const foodKeys = ['eatout', 'homecook', 'delivery', 'drink', 'cafe', 'food'];
     const foodTxs = expenses.filter(t => foodKeys.includes(t.cat));
     const totalFood = foodTxs.reduce((s, t) => s + t.amount, 0);
 
     if (totalFood === 0) {
-      foodBox.innerHTML = `<div style="text-align:center;padding:12px;color:var(--text-muted);font-size:12.5px;">이번 달 외식·식비 내역이 아직 없어요.</div>`;
+      foodBox.innerHTML = `<div style="text-align:center;padding:12px;color:var(--text-muted);font-size:12.5px;">${periodLabel} 외식·식비 내역이 아직 없어요.</div>`;
     } else {
-      let fHtml = `<div style="margin-bottom:8px;font-size:13px;color:var(--text-sub);">이번 달 총 식비·유흥: <strong class="num exp">${fmt(totalFood)}원</strong> (전체 지출의 ${Math.round((totalFood/totalExp)*100)}%)</div>`;
+      let fHtml = `<div style="margin-bottom:8px;font-size:13px;color:var(--text-sub);">${periodLabel} 총 식비·유흥: <strong class="num exp">${fmt(totalFood)}원</strong> (전체 지출의 ${Math.round((totalFood/totalExp)*100)}%)</div>`;
       const foodBreakdown = [
         { id: 'eatout', name: '외식 🍽️', color: '#EF476F' },
         { id: 'homecook', name: '집밥/밀키트 🍲', color: '#1F9E89' },
@@ -3543,8 +3693,241 @@
   });
 
   // Top Bar buttons
-  document.getElementById('prevMonthBtn').addEventListener('click', () => { viewMonth--; if (viewMonth < 0) { viewMonth = 11; viewYear--; } render(); });
-  document.getElementById('nextMonthBtn').addEventListener('click', () => { viewMonth++; if (viewMonth > 11) { viewMonth = 0; viewYear++; } render(); });
+  function shiftMonth(delta) {
+    viewMonth += delta;
+    if (viewMonth < 0) { viewMonth = 11; viewYear--; }
+    if (viewMonth > 11) { viewMonth = 0; viewYear++; }
+    if (viewYear === today.getFullYear() && viewMonth === today.getMonth()) {
+      selectedDate = todayStr;
+    } else {
+      selectedDate = `${viewYear}-${pad(viewMonth + 1)}-01`;
+    }
+    showWholeMonth = false;
+    processRecurringRules(viewYear, viewMonth + 1);
+    render();
+  }
+  document.getElementById('prevMonthBtn').addEventListener('click', () => shiftMonth(-1));
+  document.getElementById('nextMonthBtn').addEventListener('click', () => shiftMonth(1));
+  document.getElementById('syncStatusBadge').addEventListener('click', () => pullFromRemote(true));
+  window.addEventListener('online', () => pullFromRemote(true));
+  window.addEventListener('offline', () => setSyncStatus('error'));
+
+  // Backup / Restore / CSV Export
+  function makeTimestampStamp() {
+    const d = new Date();
+    return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}`;
+  }
+
+  function downloadFile(filename, content, mimeType) {
+    const blob = new Blob([content], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function buildBackupPayload() {
+    return {
+      app: 'SJBK',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      data: {
+        config,
+        transactions,
+        loans,
+        installments,
+        savings,
+        recurringRules,
+        deletedIds
+      }
+    };
+  }
+
+  function validateBackupObject(parsed) {
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return { ok: false, error: '올바른 JSON 백업 객체가 아닙니다.' };
+    }
+    const d = parsed.data && typeof parsed.data === 'object' ? parsed.data : parsed;
+    if (!Array.isArray(d.transactions)) {
+      return { ok: false, error: '거래 내역(transactions) 배열이 없습니다.' };
+    }
+    for (let i = 0; i < d.transactions.length; i++) {
+      const t = d.transactions[i];
+      if (!t || typeof t !== 'object' || typeof t.id !== 'string' || typeof t.date !== 'string' || typeof t.amount !== 'number') {
+        return { ok: false, error: `거래 내역 ${i + 1}번째 항목 형식이 올바르지 않습니다.` };
+      }
+    }
+    if (d.config !== undefined && (!d.config || typeof d.config !== 'object' || Array.isArray(d.config))) {
+      return { ok: false, error: '설정(config) 형식이 올바르지 않습니다.' };
+    }
+    const listKeys = ['loans', 'installments', 'savings', 'recurringRules', 'deletedIds'];
+    for (const k of listKeys) {
+      if (d[k] !== undefined && !Array.isArray(d[k])) {
+        return { ok: false, error: `${k} 항목이 배열 형식이 아닙니다.` };
+      }
+    }
+    return { ok: true, data: d };
+  }
+
+  async function applyBackupData(d) {
+    const existingTxKeys = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith(TX_PREFIX)) existingTxKeys.push(k);
+    }
+    existingTxKeys.forEach(k => localStorage.removeItem(k));
+
+    d.transactions.forEach(tx => localStorage.setItem(TX_PREFIX + tx.id, JSON.stringify(tx)));
+    if (d.config) {
+      config = Object.assign({
+        me: '소정히메', you: '범구', us: '오빠랑나', budget: 0,
+        expenseCats: cloneCats(DEFAULT_EXPENSE_CATS),
+        incomeCats: cloneCats(DEFAULT_INCOME_CATS),
+        savingsCats: cloneCats(DEFAULT_SAVINGS_CATS),
+        cards: DEFAULT_CARDS.map(c => ({ ...c })),
+        assetGoal: 0
+      }, d.config);
+      saveConfig(config);
+    }
+    loans = Array.isArray(d.loans) ? d.loans : [];
+    saveList(LOANS_KEY, loans);
+    installments = Array.isArray(d.installments) ? d.installments : [];
+    saveList(INST_KEY, installments);
+    savings = Array.isArray(d.savings) ? d.savings : [];
+    saveList(SAV_KEY, savings);
+    recurringRules = Array.isArray(d.recurringRules) ? d.recurringRules : [];
+    saveList(REC_KEY, recurringRules);
+    deletedIds = Array.isArray(d.deletedIds) ? d.deletedIds : [];
+    saveList(DEL_KEY, deletedIds);
+
+    transactions = loadTransactions();
+    render();
+    try {
+      await overwriteRemoteFromLocal();
+    } catch (e) {}
+  }
+
+  function buildTransactionsCsv(txList) {
+    const esc = (v) => {
+      const s = String(v == null ? '' : v);
+      return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const typeLabel = (t) => {
+      if (t.type === 'income') return '수입';
+      if (t.type === 'savings') return '저축';
+      if (t.type === 'transfer') return '정산송금';
+      if (t.type === 'settle_share') return '정산분담';
+      return '지출';
+    };
+    const rows = [['날짜', '구분', '카테고리', '금액', '개인/공통', '작성자', '메모']];
+    const sorted = [...txList].sort((a, b) => a.date.localeCompare(b.date) || (a.createdAt || 0) - (b.createdAt || 0));
+    sorted.forEach(t => {
+      const cat = getCat(t.type, t.cat);
+      const scope = t.who === 'us' ? `${config.us}(공통)` : `${whoName(t.who)}(개인)`;
+      const author = t.who === 'us'
+        ? (t.payer === 'me' ? config.me : t.payer === 'you' ? config.you : '공동')
+        : whoName(t.who);
+      const memoText = [t.title, t.memo].filter(Boolean).join(' - ');
+      rows.push([
+        t.date,
+        typeLabel(t),
+        cat ? cat.name : '',
+        t.amount,
+        scope,
+        author,
+        memoText
+      ]);
+    });
+    return '\uFEFF' + rows.map(r => r.map(esc).join(',')).join('\r\n');
+  }
+
+  let pendingBackupData = null;
+
+  function showBackupFeedback(msg, isError = false) {
+    const el = document.getElementById('backupFeedback');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.remove('hidden');
+    el.style.background = isError ? '#FEF2F2' : '#ECFDF5';
+    el.style.color = isError ? '#DC2626' : '#047857';
+    el.style.border = isError ? '1px solid #FCA5A5' : '1px solid #A7F3D0';
+  }
+
+  document.getElementById('exportBackupBtn').addEventListener('click', () => {
+    const payload = JSON.stringify(buildBackupPayload(), null, 2);
+    const fname = `sjbk-backup-${makeTimestampStamp()}.json`;
+    downloadFile(fname, payload, 'application/json;charset=utf-8');
+    showBackupFeedback(`백업 파일(${fname})을 내보냈습니다.`);
+  });
+
+  document.getElementById('importBackupBtn').addEventListener('click', () => {
+    const inp = document.getElementById('importBackupInput');
+    inp.value = '';
+    inp.click();
+  });
+
+  function closeBackupModal() {
+    pendingBackupData = null;
+    document.getElementById('backupRestoreModal').classList.remove('open');
+  }
+  document.getElementById('closeBackupModal').addEventListener('click', closeBackupModal);
+  document.getElementById('cancelBackupRestoreBtn').addEventListener('click', closeBackupModal);
+
+  document.getElementById('confirmBackupRestoreBtn').addEventListener('click', async () => {
+    if (!pendingBackupData) return;
+    const d = pendingBackupData;
+    closeBackupModal();
+    await applyBackupData(d);
+    showBackupFeedback(`백업 복원이 완료되었습니다! (거래 ${d.transactions.length}건)`);
+  });
+
+  document.getElementById('importBackupInput').addEventListener('change', (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result || ''));
+        const checked = validateBackupObject(parsed);
+        if (!checked.ok) {
+          showBackupFeedback(`백업 파일 오류: ${checked.error} (기존 데이터는 변경되지 않았습니다.)`, true);
+          return;
+        }
+        const d = checked.data;
+        pendingBackupData = d;
+        document.getElementById('backupPreviewSummary').innerHTML = `
+          <div>• 거래 내역: <strong>${d.transactions.length}건</strong></div>
+          <div>• 대출: <strong>${(d.loans || []).length}건</strong> / 할부: <strong>${(d.installments || []).length}건</strong></div>
+          <div>• 저축: <strong>${(d.savings || []).length}건</strong> / 반복규칙: <strong>${(d.recurringRules || []).length}건</strong></div>
+        `;
+        document.getElementById('backupRestoreModal').classList.add('open');
+      } catch (err) {
+        showBackupFeedback('JSON 파일을 읽을 수 없습니다. 올바른 백업 파일인지 확인해 주세요. (기존 데이터 유지)', true);
+      }
+    };
+    reader.readAsText(file, 'utf-8');
+  });
+
+  document.getElementById('exportCsvBtn').addEventListener('click', () => {
+    const csv = buildTransactionsCsv(transactions);
+    const fname = `sjbk-transactions-${makeTimestampStamp()}.csv`;
+    downloadFile(fname, csv, 'text/csv;charset=utf-8');
+    showBackupFeedback(`CSV 파일(${fname})을 내보냈습니다.`);
+  });
+
+  // Expose helpers for automated test verification
+  window._sjbkDebug = {
+    buildBackupPayload,
+    validateBackupObject,
+    applyBackupData,
+    buildTransactionsCsv,
+    shiftMonth,
+    getState: () => ({ viewYear, viewMonth, selectedDate, statsPeriod, syncState, txCount: transactions.length })
+  };
 
   // Month Calendar horizontal swipe (left = next month, right = prev month)
   (() => {
@@ -3560,9 +3943,8 @@
       const dx = e.changedTouches[0].clientX - sx;
       const dy = e.changedTouches[0].clientY - sy;
       if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.4) {
-        if (dx < 0) { viewMonth++; if (viewMonth > 11) { viewMonth = 0; viewYear++; } }
-        else { viewMonth--; if (viewMonth < 0) { viewMonth = 11; viewYear--; } }
-        render();
+        if (dx < 0) shiftMonth(1);
+        else shiftMonth(-1);
       }
     }, { passive: true });
   })();
